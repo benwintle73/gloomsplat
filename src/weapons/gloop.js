@@ -1,0 +1,17 @@
+import { clamp, rnd, smooth } from './util.js';
+// Goo on the visor: when Pip is hit, a few glossy blobs slap on to the edge of the screen on the side it came from, slide down and melt away. Never near the middle.
+function blob(S, seed) {
+  const c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'), R = (a, b) => a + (seed = seed * 16807 % 2147483647) / 2147483647 * (b - a), C = []; for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283 + R(-.3, .3), r = R(.10, .20); C.push([.5 + Math.cos(a) * r, .42 + Math.sin(a) * r * .8, R(.09, .16)]); }
+  const drip = []; for (let i = 0; i < 3; i++) drip.push([.32 + i * .17 + R(-.04, .04), R(.66, .90), R(.030, .050)]); for (let i = 0; i < 4; i++) C.push([R(.12, .88), R(.12, .7), R(.015, .035)]);
+  const shape = (dy, k) => { g.beginPath(); for (const [x, y, r] of C) { g.moveTo(x * S + r * S * k, (y + dy) * S); g.arc(x * S, (y + dy) * S, r * S * k, 0, 7); } g.fill(); g.lineCap = 'round'; for (const [x, y, r] of drip) { g.lineWidth = r * 1.5 * S * k; g.beginPath(); g.moveTo(x * S, (.45 + dy) * S); g.lineTo(x * S, (y + dy) * S); g.stroke(); g.beginPath(); g.arc(x * S, (y + dy) * S, r * S * k, 0, 7); g.fill(); } };
+  const q = g.createLinearGradient(0, 0, 0, S); q.addColorStop(0, '#b3a5cf'); q.addColorStop(1, '#806ca3'); g.fillStyle = g.strokeStyle = '#625086'; shape(.012, 1.05); g.fillStyle = g.strokeStyle = q; shape(0, .98); g.fillStyle = 'rgba(255,255,255,.55)'; for (const [x, y, r] of C) { g.beginPath(); g.ellipse((x - r * .3) * S, (y - r * .42) * S, r * .34 * S, r * .17 * S, -.5, 0, 7); g.fill(); } for (const [x, y, r] of drip) { g.beginPath(); g.ellipse((x - r * .3) * S, (y - r * .2) * S, r * .22 * S, r * .4 * S, 0, 0, 7); g.fill(); } return c;
+}
+export function createGloop(G) {
+  const root = document.createElement('div'); root.style.cssText = 'position:absolute;inset:0;overflow:hidden;pointer-events:none'; const list = []; for (let i = 0; i < 6; i++) { const c = blob(G.mobile ? 192 : 320, 77 + i * 991); c.style.cssText = 'position:absolute;left:0;top:0;width:34vmin;height:34vmin;margin:-17vmin 0 0 -17vmin;opacity:0;will-change:transform,opacity'; root.append(c); list.push({ c, on: false, t: 9, x: 0, y: 0, s: 1, r: 0, life: 2 }); }
+  let k = 0;
+  G.events.on('player:damage', ({ amount = 10, from }) => {
+    const h = document.querySelector('#hud'); if (h && root.parentNode !== h) h.prepend(root); const P = G.player, a = from ? Math.atan2(from.x - P.pos.x, -(from.z - P.pos.z)) + P.yaw : Math.random() * 6.28, n = amount > 16 ? 3 : 2;
+    for (let i = 0; i < n; i++) { const b = list[k = (k + 1) % list.length], q = a + (i - (n - 1) / 2) * .55 + rnd(.2); b.on = true; b.t = 0; b.life = rnd(1.8, 2.6); b.x = clamp(.5 + Math.sin(q) * .62, .02, .98); b.y = clamp(.5 - Math.cos(q) * .62, .03, .97); if (Math.abs(b.x - .5) < .36 && Math.abs(b.y - .5) < .40) b.x = b.x < .5 ? .05 : .95; b.s = rnd(.7, 1.05); b.r = rnd(.25); }
+  });
+  return { clear() { for (const b of list) b.t = 9; }, update(dt) { for (const b of list) { if (!b.on) continue; b.t += dt; if (b.t > b.life) { b.on = false; b.c.style.opacity = 0; continue; } const u = b.t / b.life, s = b.s * (b.t < .12 ? .55 + b.t / .12 * .6 : 1.15 - Math.min(1, (b.t - .12) * 6) * .15); b.c.style.opacity = (.88 * (1 - smooth((u - .55) / .45))).toFixed(3); b.c.style.transform = `translate(${(b.x * innerWidth).toFixed(1)}px,${((b.y + smooth(u) * .09) * innerHeight).toFixed(1)}px) rotate(${b.r}rad) scale(${s.toFixed(3)},${(s * (1 + u * .25)).toFixed(3)})`; } } };
+}
