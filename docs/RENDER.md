@@ -6,7 +6,11 @@ Frame: creature shadow map, world (packed-float HDR, MSAA), optional AO multiply
 - `sky.js` gradient, sun, clouds baked once to a panorama, rainbow that grows with `G.colour.shown`.
 - `post.js` bloom, AO (high and ultra), Khronos-neutral style tone curve. `quality.js` tiers and governor: phones low to medium, tablets low to high, computers start on high.
 
+## Moods
+`MOODS` in `shader.js` holds each level's sun, sky, bounce, rim, cloud and haze values, keyed by `layout.id`. They are written into the shader source at boot, so they cost nothing per frame. Level 1's generated shaders must stay as they are.
+
 ## For other areas
+- Anything in a level that moves, opens or disappears and has `castShadow` needs `mesh.userData.moves = true` before boot ends, or its shadow stays behind in the cached map (candy: targets and the castle gate).
 - Author in full colour. `material.userData.keepColour = true` keeps a material out of the grey state (may be switched live) and gives it the stronger creature rim. Materials may set their own `onBeforeCompile`; ours runs after it.
 - Grey keeps light and dark, so give neighbouring shapes different brightness, not only different hue.
 - Clearcoat is cheap here and gives the vinyl look. Emissive is dimmed in grey areas. Values above about 1 start to bloom.

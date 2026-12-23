@@ -1,13 +1,13 @@
 // Sun shadows (one cached map of the whole world + a small live map around the player), map occlusion, the colour mask with its freshness, flash lights.
 import * as THREE from 'three';
-import { U, NF, SUN_DIR } from './shader.js';
+import { U, NF, SUN_DIR, mood } from './shader.js';
 const STATIC = 10, LIVE = 11; // layers
 export function createSun(G) {
-  const R = G.renderer, lvl = G.level.group, V = THREE.Vector3, bias = new THREE.Matrix4().set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1);
+  const L = mood.live, R = G.renderer, lvl = G.level.group, V = THREE.Vector3, bias = new THREE.Matrix4().set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1);
   const target = (w, h) => { const d = new THREE.DepthTexture(w, h, THREE.UnsignedShortType); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter; return new THREE.WebGLRenderTarget(w, h, { depthTexture: d, format: THREE.RedFormat, generateMipmaps: false }); };
   const stat = target(G.mobile ? 1536 : 2048, G.mobile ? 3072 : 4096), live = target(1024, 1024); U.uSunS.value = stat.depthTexture; U.uSunD.value = live.depthTexture;
   const depth = new THREE.MeshDepthMaterial({ colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1.6, polygonOffsetUnits: 2, side: THREE.DoubleSide });
-  const camS = new THREE.OrthographicCamera(), camD = new THREE.OrthographicCamera(-17, 17, 17, -17, 1, 90); camS.layers.set(STATIC); camD.layers.set(LIVE);
+  const camS = new THREE.OrthographicCamera(), camD = new THREE.OrthographicCamera(-L, L, L, -L, 1, 90); camS.layers.set(STATIC); camD.layers.set(LIVE);
   // both cameras share an orientation: light-space up = north
   for (const c of [camS, camD]) { c.up.set(0, 0, -1); c.position.copy(SUN_DIR); c.lookAt(0, 0, 0); c.updateMatrixWorld(); }
   { let lo = new V(1e9, 1e9, 1e9), hi = new V(-1e9, -1e9, -1e9); const p = new V(), q = camS.quaternion.clone().invert(); for (const x of [-32, 32]) for (const y of [-2.5, 17]) for (const z of [-76, 57]) { p.set(x, y, z).applyQuaternion(q); lo.min(p); hi.max(p); }
@@ -20,8 +20,8 @@ export function createSun(G) {
   let tick = 0; const c = new V(), q = camD.quaternion.clone(), qi = q.clone().invert();
   function flag() { for (const o of G.scene.children) if (o !== lvl) o.traverse(m => { if (m.isMesh && m.castShadow) m.layers.enable(LIVE); }); }
   function shadows() {
-    if (tick++ % 20 === 0) flag(); const f = G.player.forward, p = G.camera.position, k = Math.hypot(f.x, f.z) || 1; c.set(p.x + f.x / k * 10, 1, p.z + f.z / k * 10).applyQuaternion(qi);
-    const t = 34 / live.width; c.x = Math.round(c.x / t) * t; c.y = Math.round(c.y / t) * t; c.z += 45; camD.position.copy(c.applyQuaternion(q)); camD.updateMatrixWorld(); pass(live, camD); mat(camD, U.uSunDM); U.uSunPx.value.z = U.uSunPx.value.w = 1 / live.width;
+    if (tick++ % 20 === 0) flag(); const f = G.player.forward, p = G.camera.position, k = Math.hypot(f.x, f.z) || 1; c.set(p.x + f.x / k * mood.ahead, 1, p.z + f.z / k * mood.ahead).applyQuaternion(qi);
+    const t = 2 * L / live.width; c.x = Math.round(c.x / t) * t; c.y = Math.round(c.y / t) * t; c.z += 45; camD.position.copy(c.applyQuaternion(q)); camD.updateMatrixWorld(); pass(live, camD); mat(camD, U.uSunDM); U.uSunPx.value.z = U.uSunPx.value.w = 1 / live.width;
   }
   // ---- occlusion: footprint heights of layout boxes, blurred twice (contact, lane)
   { const W = 256, H = 448, h = new Float32Array(W * H); for (const b of G.layout.boxes) { if (b.y - b.hy > .4 || b.see) continue; const cs = Math.cos(b.yaw), sn = Math.sin(b.yaw), r = Math.hypot(b.hx, b.hz), top = Math.min(12, b.y + b.hy);

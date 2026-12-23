@@ -1,6 +1,6 @@
 // Sky dome drawn behind everything: gradient, soft sun, puffy clouds (baked once to a panorama), and a rainbow that grows with the colour.
 import * as THREE from 'three';
-import { U, SKY, SUN_DIR } from './shader.js';
+import { U, SKY, SUN_DIR, mood } from './shader.js';
 import { fsGeometry } from './fs.js';
 const W = 2048, H = 512, GLX = x => x.toFixed(4);
 // Each cloud is a smooth union of balls with a flat base, shaded by its own normals. rgb = light, belly, edge glow; a = cover. Top half: big near clouds, bottom half: small far ones.
@@ -20,13 +20,14 @@ function bakeClouds(R) {
   const cc = R.getClearColor(new THREE.Color()), ca = R.getClearAlpha(); R.setClearColor(0xffffff, 0); R.setRenderTarget(rt); R.clear(); R.render(scene, cam); R.setRenderTarget(null); R.setClearColor(cc, ca); geo.dispose(); mat.dispose(); return rt.texture;
 }
 export function createSky(G) {
+  const M = mood;
   const u = { uShown: U.uShown, uTime: U.uTime, uCl: { value: bakeClouds(G.renderer) }, uRot: { value: new THREE.Matrix3() }, uTan: { value: new THREE.Vector2() }, uBow: { value: 0 } }, m4 = new THREE.Matrix4();
   const m = new THREE.ShaderMaterial({ depthWrite: false, fog: false, toneMapped: false, uniforms: u, vertexShader: 'uniform mat3 uRot; uniform vec2 uTan; varying vec3 vD; void main(){ vD = uRot * vec3(position.xy * uTan, -1.); gl_Position = vec4(position.xy, .99999, 1.); }',
     fragmentShader: /* glsl */`varying vec3 vD; uniform sampler2D uCl; uniform float uTime, uBow; ${SKY}
       const vec3 SUN = vec3(${SUN_DIR.toArray().map(GLX).join()});
-      vec3 cloud(vec3 c, vec2 uv, float dim){ vec4 t = texture2D(uCl, uv); float s = smoothstep(0., .9, uShown); vec3 lit = mix(vec3(.98,.98,1.02), vec3(1.10,1.06,1.02), s), sh = mix(vec3(.74,.76,.86), vec3(.70,.79,.98), s); vec3 k = mix(sh, lit, t.r); k = mix(k, mix(vec3(.80,.81,.90), vec3(.98,.80,.86), s), t.g * .42); k += .10 * t.b; return mix(c, mix(k, c, dim), t.a * .97); }
+      vec3 cloud(vec3 c, vec2 uv, float dim){ vec4 t = texture2D(uCl, uv); float s = smoothstep(0., .9, uShown); vec3 lit = mix(vec3(.98,.98,1.02), ${M.cloud}, s), sh = mix(vec3(.74,.76,.86), vec3(${M.shade}), s); vec3 k = mix(sh, lit, t.r); k = mix(k, mix(vec3(.80,.81,.90), vec3(${M.belly}), s), t.g * .42); k += .10 * t.b; return mix(c, mix(k, c, dim), t.a * .97); }
       void main(){ vec3 d = normalize(vD); vec3 c = skyCol(d); float s = max(dot(d, SUN), 0.);
-        c += vec3(1.,.86,.60) * (.32 * pow(s, 10.) + .55 * pow(s, 90.)) + vec3(2.2,2.0,1.5) * smoothstep(.9972, .9984, s);
+        c += vec3(${M.flare}) * (.32 * pow(s, 10.) + .55 * pow(s, 90.)) + vec3(2.2,2.0,1.5) * smoothstep(.9972, .9984, s);
         vec3 b = normalize(vec3(.22, -.16, -1.)); float r = acos(clamp(dot(d, b), -1., 1.)), x = (r - .60) / .085; // arch ahead of the player
         if (uBow > .001 && x > -.3 && x < 1.3) { vec3 hue = clamp(abs(fract(vec3(0., .667, .333) + (1. - x) * .80) * 6. - 3.) - 1., 0., 1.); hue = mix(vec3(1.), hue, .75); float a = smoothstep(-.12, .15, x) * smoothstep(1.12, .85, x) * smoothstep(-.02, .12, d.y); c = mix(c, hue * hue * .85 + .22, a * uBow); }
         float el = asin(clamp(d.y, -1., 1.)), az = atan(d.x, -d.z) / 6.28318; 

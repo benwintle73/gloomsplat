@@ -67,7 +67,8 @@ this.tq = Q();
       else { track(RELOAD.gun, rt, this.g, 6); add(1, ...this.g); track(RELOAD.jar, rt, this.m, 6); hand = RELOAD.hand; }
     }
     const sway = this.sway.x, mv = this.move.x, rp = this.rp.x, rr = this.rr.x, bu = this.bump.x;
-    p.set(px + ox + bx + sway[3] + mv[0] + rp[0] + bu[0] + b2 * .0011 * bs, py + oy + by + sway[4] + mv[1] + rp[1] + bu[1] + b1 * .0021 * bs + P.land * .10 * (hipK * .8 + .2), pz + oz + sway[5] + mv[2] + rp[2] + bu[2]);
+    const lift = this.idx ? 0 : hipK * clamp(rr[0] * .20 + rp[2] * .37, 0, .04); // sustained fire tips the back end down: ride it up so the counter stays on screen
+    p.set(px + ox + bx + sway[3] - lift * .5 + mv[0] + rp[0] + bu[0] + b2 * .0011 * bs, py + oy + by + sway[4] + mv[1] + rp[1] + bu[1] + b1 * .0021 * bs + P.land * .10 * (hipK * .8 + .2) + lift, pz + oz + sway[5] + mv[2] + rp[2] + bu[2]);
     quatXYZ(root.quaternion, rx + bp + sway[0] + rr[0] + bu[3] + b1 * .0035 * bs + P.land * -.14 * hipK, ry + br * .7 + sway[1] + rr[1] + bu[4] + b2 * .0030 * bs, rz + br + sway[2] + rr[2] + bu[5] - vx * .008 * hipK * on);
     if (ads > 0) { // keep the sight on the axis while the gun rotates: the eye pivots around the optic, not the grip
       this.vi.copy(se).applyQuaternion(root.quaternion).sub(se); p.addScaledVector(this.vi, -ads);

@@ -1,15 +1,15 @@
 // Frame: creature shadow map -> world (HDR, MSAA) -> AO -> first-person kit -> bloom -> tone. See docs/RENDER.md.
 import * as THREE from 'three';
-import { U, makeNoise } from './shader.js';
+import { U, makeNoise, setMood, mood } from './shader.js';
 import { createSun } from './sun.js';
 import { createSky } from './sky.js';
 import { createPost } from './post.js';
 import { Governor, TIERS } from './quality.js';
 export async function createLighting(G) {
   const { renderer: R, scene, viewScene } = G; R.toneMapping = THREE.NoToneMapping; R.shadowMap.enabled = false; R.info.autoReset = false; R.setPixelRatio(1); R.setClearColor(0xdfeefa, 1); R.autoClear = false;
-  U.uNoise.value = makeNoise(); scene.fog = new THREE.FogExp2(0xd8ecff, .0042); scene.background = viewScene.background = null; scene.environment = viewScene.environment = null;
+  setMood(G.layout.id); U.uNoise.value = makeNoise(); scene.fog = new THREE.FogExp2(0xd8ecff, .0042); scene.background = viewScene.background = null; scene.environment = viewScene.environment = null;
   const sun = createSun(G), sky = createSky(G), post = createPost(G); sun.colour(0); sun.bake();
-  let Wd = innerWidth, Hd = innerHeight, tier = 'high', scale = 1, calls = 0, tris = 0; const fogGrey = new THREE.Color(0xe2e4ec), fogBlue = new THREE.Color(0xd8efff);
+  let Wd = innerWidth, Hd = innerHeight, tier = 'high', scale = 1, calls = 0, tris = 0; const fogGrey = new THREE.Color(0xe2e4ec), fogBlue = new THREE.Color(mood.fog);
   const sized = () => { const q = TIERS[tier]; post.resize(Wd, Hd, scale * q.scale * Math.min(1, Math.sqrt(q.maxPx / (Wd * Hd))), q.samples, q.ao); };
   function apply(t, s) { tier = t; scale = s; const q = TIERS[t]; U.uTier.value.set(q.taps, q.lip, 0, 0); sun.setLive(q.dyn); sized(); }
   const gov = new Governor(R.getContext(), apply, G.mobile), inv = new THREE.Matrix4(); G.events.on('settings', e => { if (e.key === 'quality') gov.set(G.settings.quality); });
