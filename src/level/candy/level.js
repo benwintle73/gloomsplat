@@ -1,9 +1,19 @@
-// STAND-IN blocks (level area replaces this). Interface: see docs/LEVEL2.md
+// Level 2, Candy Kingdom. Shapes, vertex colours and soft light come from tools/blender/candy_*.py; this file gives them materials and keeps them moving.
 import * as THREE from 'three';
-const COL = { gumdrop: '#ff77b7', macaron: '#3fd9a4', wafer: '#f0c07a', lolly: '#fff5e2', chocbar: '#8a5030', cupcake: '#ff9a2e', donut: '#8a5cf6', machine: '#ff5a4e', castle: '#c98a4e', tower: '#c98a4e', wall: '#e0b070', deck: '#f0c07a' };
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { createMaterials } from './materials.js';
+import { createMotion } from './motion.js';
+import { createMarbles } from './marbles.js';
+// the model ships gzipped; pass through if the server already decoded it
+const inflate = b => { const h = new Uint8Array(b, 0, 2); return h[0] === 0x1f && h[1] === 0x8b ? new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : b; }, NOCAST = new Set(['glow', 'glass', 'backdrop', 'ground', 'flow']);
 export async function createLevel(G, progress = () => { }) {
-  const group = new THREE.Group(), M = {}, mat = c => M[c] ||= new THREE.MeshStandardMaterial({ color: c }); const ground = new THREE.Mesh(new THREE.PlaneGeometry(64, 112).rotateX(-Math.PI / 2).translate(0, 0, 0), mat('#ffd9e8')); ground.receiveShadow = true; group.add(ground);
-  for (const b of G.layout.boxes) { if (b.kind === 'river') continue; const m = new THREE.Mesh(new THREE.BoxGeometry(b.hx * 2, b.hy * 2, b.hz * 2), mat(COL[b.kind] || '#fff5e2')); m.position.set(b.x, b.y, b.z); m.rotation.y = b.yaw; m.castShadow = m.receiveShadow = true; group.add(m); }
-  const tg = G.layout.targets.map(t => { const m = new THREE.Mesh(new THREE.CylinderGeometry(t.r, t.r, .2, 32).rotateX(Math.PI / 2), mat('#ffd23c')); m.userData.moves = true; group.add(m); return m; }), gate = new THREE.Mesh(new THREE.BoxGeometry(7.4, 4.4, .8), mat('#5a3020')); gate.position.set(0, 2.2, -20.6); group.add(gate);
-  G.scene.add(group); progress(1); return { group, ground, update() { const X = G.mission; if (!X?.targets) return; X.targets.forEach((t, i) => tg[i].position.copy(t.pos)); gate.visible = !X.open; } };
+  const group = new THREE.Group(); group.name = 'level'; let n = 0, ground; const tick = () => progress(Math.min(.9, ++n / 11));
+  const [M, gltf] = await Promise.all([createMaterials(G, tick), fetch(G.assetBase + `models/candy${G.mobile ? '_lite' : ''}.glb.bin`).then(r => { if (!r.ok) throw new Error('candy model ' + r.status); return r.arrayBuffer(); }).then(inflate).then(b => { tick(); return new GLTFLoader().parseAsync(b, ''); })]); tick();
+  const parts = {}; gltf.scene.traverse(o => { if (!o.isMesh) return; const [name, mat] = (o.userData.name || o.name).split('|'); (parts[name] ||= {})[mat] = o.geometry; });
+  const mesh = (name, k) => { const o = new THREE.Mesh(parts[name][k], M[k]); o.name = name + '_' + k; o.castShadow = !NOCAST.has(k); o.receiveShadow = true; return o; };
+  const part = name => { const g = new THREE.Group(); g.name = name; for (const k in parts[name]) { const o = mesh(name, k); o.userData.moves = true; g.add(o); } return g; };
+  for (const name in parts) if (!name.startsWith('m_')) for (const k in parts[name]) { const o = mesh(name, k); o.matrixAutoUpdate = false; if (name[0] === name[0].toUpperCase()) o.castShadow = false; if (k === 'ground') { ground = o; o.name = 'ground'; } group.add(o); }
+  const marbles = createMarbles(G, parts.m_gum.gloss, parts.m_marsh.matte, M), motion = createMotion(G, { parts, part, M, group }); group.add(...marbles.meshes);
+  G.scene.add(group); let time = 0; motion.update(0, 0); group.updateMatrixWorld(true); progress(1);
+  return { group, ground, materials: M, update(dt) { time += dt; marbles.update(dt); motion.update(dt, time); } };
 }
