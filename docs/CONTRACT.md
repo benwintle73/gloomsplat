@@ -1,7 +1,7 @@
 # GLOOMSPLAT: Operation Colour Rescue. Shared contract
 A first-person paint shooter for ages 6 to 14 that adults enjoy too. Three.js r187 (vendored: import 'three', 'three/addons/...'), plain ES modules, no bundler, static files. Runs on computers, iPads and phones, with mouse, PS/Xbox pad or touch. One level: **Toy Factory Takeover**, about 5 minutes.
 
-This folder began as a COPY of a dark realistic shooter ("Saltwire", /home/user/saltwire). **Never write to /home/user/saltwire. Never open or copy its reference images.** Nothing realistic, military, dark, scary, bloody or gun-like may survive here: no soldiers, blood, brass shells, muzzle fire, real firearms, "kill/death" words on screen or in voice.
+This game shares its engine with an earlier, separate project. Never change that project from here. Nothing realistic, military, dark, scary, bloody or gun-like may survive here: no soldiers, blood, brass shells, muzzle fire, real firearms, "kill/death" words on screen or in voice.
 
 ## The idea
 Grey little creatures, the **Glooms**, have drained the colour from the toy factory. Splat one with paint and it bursts into a bright, happy creature (a **Glow**). Colour floods back into the world around it; clear an area and the whole zone blooms. You start in soft grey and finish in a riot of colour.

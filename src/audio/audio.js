@@ -1,4 +1,4 @@
-// Splat Squad audio engine. Event driven (docs/CONTRACT.md) plus a light poll of player / creatures / mission / colour.
+// Gloomsplat audio engine. Event driven (docs/CONTRACT.md) plus a light poll of player / creatures / mission / colour.
 //   voices -> buses (weapons enemies world ambience | music ui) -> [low energy: lowpass] -> glue compressor -> limiter -> safety clip -> volume
 //   sends  -> five soft convolvers (yard lane tunnel hall booth) blended by where the player stands
 // Mix levels live in tools/audio/build.py (loudness table); numbers here are only context: distance, state, variation.

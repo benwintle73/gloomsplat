@@ -17,7 +17,7 @@ await press(2); ok('Square reloads', await ev(`(__G.test.step(3.5), __G.weapons.
 if (PART !== 'a') {
 await press(9); ok('Options pauses', await ev(() => document.body.classList.contains('paused') && !__G.input.locked)); await press(13); await press(13); await press(15); await wait(100); const st = await ev(() => [__G.pad.cur.id, __G.settings.stick]); ok('menu: slider moves ' + st, st[0] === 's-stick' && st[1] > 1); await shot('pause'); await press(1); ok('Circle resumes', await ev(() => document.body.classList.contains('playing')));
 await ev(() => { __G.mission.start(2); const h = __G.layout.objectives.hut.p; __G.enemies.list.forEach(e => { e.alive = false; }); __G.mission.st = 200; __G.test.pose(h[0], h[1], h[2], 0); __b(2, 1); }); ok('hold Square works the crane', await until(() => __G.mission.stage === 3 || __G.mission.useT > .2)); await ev(() => __b(2, 0));
-await ev(() => __G.mission.finish()); await wait(500); ok('end screen', await ev(() => document.body.classList.contains('ended'))); await press(0); ok('Cross plays again', await until(() => document.body.classList.contains('playing') && __G.mission.stage === 0));
+await ev(() => __G.mission.finish()); /* a six-second party comes first */ await until(() => __G.mission.done, 45000); await wait(500); ok('end screen', await ev(() => document.body.classList.contains('ended'))); await press(0); ok('Cross plays again', await until(() => document.body.classList.contains('playing') && __G.mission.stage === 0));
 await ev(() => { __P.connected = false; dispatchEvent(new Event('gamepaddisconnected')); }); await wait(300); ok('unplugging pauses', await ev(() => document.body.classList.contains('paused') && !__G.pad.on));
 }
 console.log('errors', errs); await b.close(); s.close(); process.exit();

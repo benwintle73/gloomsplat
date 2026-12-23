@@ -1,4 +1,4 @@
-"""Shared DSP for Splat Squad's synthesised audio. 48 kHz float, deterministic (every random source is seeded by name)."""
+"""Shared DSP for Gloomsplat's synthesised audio. 48 kHz float, deterministic (every random source is seeded by name)."""
 import numpy as np
 from scipy import signal as S
 SR = 48000
