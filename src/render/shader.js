@@ -92,7 +92,7 @@ const INDIRECT = /* glsl */`
 {
   vec3 warm = mix(vec3(1.0,.98,1.07), vec3(1.06,.86,.66), swC); float up = swN.y * .5 + .5;
   vec3 skyI = mix(vec3(1.18,1.18,1.40), vec3(1.0,1.04,1.34), swC); vec3 irr = mix(warm * .74, skyI * .92, up) * swA;
-  vec3 fill = mix(mix(vec3(1.12,1.08,1.20), vec3(1.16,.98,.90), swC), mix(vec3(1.95,1.92,2.05), vec3(2.12,1.92,1.64), swC), smoothstep(-.2, 1.1, up)) * (.72 + .28 * swA);
+  vec3 fill = mix(mix(vec3(1.12,1.08,1.20), vec3(1.16,.98,.90), swC), mix(vec3(1.95,1.92,2.05), vec3(2.12,1.92,1.64), swC), smoothstep(-.2, 1.1, up)) * (.72 + .28 * swA) * mix(1.25, 1.6, swC);
   irradiance += mix(irr, fill, swIn * .9);
   vec3 rf = reflect(-swVw, swN); radiance += swEnv(rf, material.roughness, swIn, swA, warm); iblIrradiance += irradiance * .6;
   #ifdef USE_CLEARCOAT
