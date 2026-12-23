@@ -1,0 +1,8 @@
+// How often each stage throws at a player who stays put (god mode, never shoots) or shoots back now and then: windups, throws, hits per minute.   SHOOT=0|1 DIFF=normal
+export default async ({ ev }) => {
+  for (const st of [1, 2, 3, 4]) console.log(JSON.stringify(await ev(([st, shoot, diff]) => {
+    const G = __G, E = G.enemies, p = G.player, c = { stage: st, wind: 0, fire: 0, hit: 0, max: 0, warnMin: 9 }, gig = new Map(); G.settings.difficulty = diff; G.events.emit('settings', {}); G.test.start(st); p.god = false; p.pos.y = 0;
+    const off = [G.events.on('enemy:windup', () => c.wind++), G.events.on('enemy:bark', e => e.type === 'giggle' && gig.set(e.enemy, G.time.t)), G.events.on('enemy:fire', e => { c.fire++; if (!E.dir.onScreen(e.enemy)) c.warnMin = Math.min(c.warnMin, G.time.t - (gig.get(e.enemy) ?? -99)); }), G.events.on('player:damage', () => c.hit++)]; let al = 0, n = 0;
+    for (let i = 0; i < 5400; i++) { p.alive = true; p.health = 100; const L = E.list.filter(e => e.alive), q = L.sort((a, b) => a.pos.distanceTo(p.pos) - b.pos.distanceTo(p.pos))[0]; if (q) { p.yaw = Math.atan2(-(q.pos.x - p.pos.x), -(q.pos.z - p.pos.z)); if (q.pos.distanceTo(p.pos) > 13 && i % 600 > 300) { G.input.keys.add('KeyW'); } else G.input.keys.clear(); if (shoot && i % 90 === 0 && q.sees) q.damage(27, { part: 'torso', point: q.pos.clone().setY(.6), dir: p.pos.clone().sub(q.pos).normalize().negate(), force: 1 }); } G.test.step(1 / 60); if (L.length) { al += L.length; n++; } c.max = Math.max(c.max, E.dir.shoot.size); } off.forEach(u => u?.()); G.input.keys.clear(); c.alive = +(al / Math.max(1, n)).toFixed(1); c.warnMin = +c.warnMin.toFixed(2); return c;
+  }, [st, +(process.env.SHOOT || 0), process.env.DIFF || 'normal'])));
+};
