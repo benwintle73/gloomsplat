@@ -7,15 +7,15 @@ export const ZONES = { gate: [-32, 32, 37.5, 56], stacks: [-32, 32, 4, 37.5], pl
 const { x0, z0, w: W, h: H, cell: C } = MASK;
 export class Colour {
   constructor(G) {
-    this.G = G; this.v = new Float32Array(W * H); this.px = new Uint8Array(W * H); this.waves = []; this.total = 0; this.dirty = true; this.shown = 0;
+    this.G = G; this.zones = G.layout.zones || ZONES; this.v = new Float32Array(W * H); this.px = new Uint8Array(W * H); this.waves = []; this.total = 0; this.dirty = true; this.shown = 0;
     const t = this.tex = new THREE.DataTexture(this.px, W, H, THREE.RedFormat, THREE.UnsignedByteType); t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.unpackAlignment = 1; t.needsUpdate = true;
     G.events.on('enemy:death', e => this.bloom(e.pos.x, e.pos.z, 6.5, 9)); G.events.on('impact', e => { if (e.source === 'player') this.bloom(e.point.x, e.point.z, .5 + (e.power || 1) * .35, 14); });
   }
   reset() { this.v.fill(0); this.px.fill(0); this.waves.length = 0; this.total = this.shown = 0; this.dirty = true; }
   bloom(x, z, r, speed = 9, zone = null) { if (this.waves.length < 40) this.waves.push({ x, z, r, s: speed, c: .2, zone }); }
   // colour a whole zone, spreading from a point
-  flood(name, p) { const b = ZONES[name]; if (!b) return; this.bloom(p?.x ?? 0, p?.z ?? (b[2] + b[3]) / 2, 75, 24, b); this.G.events.emit('colour:flood', { zone: name, pos: p }); }
-  fill(name) { const b = ZONES[name]; for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const x = x0 + (i + .5) * C, z = z0 + (j + .5) * C; if (x > b[0] && x < b[1] && z >= b[2] && z < b[3]) this.v[j * W + i] = 1; } this.dirty = true; }
+  flood(name, p) { const b = this.zones[name]; if (!b) return; this.bloom(p?.x ?? 0, p?.z ?? (b[2] + b[3]) / 2, 75, 24, b); this.G.events.emit('colour:flood', { zone: name, pos: p }); }
+  fill(name) { const b = this.zones[name]; for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const x = x0 + (i + .5) * C, z = z0 + (j + .5) * C; if (x > b[0] && x < b[1] && z >= b[2] && z < b[3]) this.v[j * W + i] = 1; } this.dirty = true; }
   at(x, z) { const i = (x - x0) / C | 0, j = (z - z0) / C | 0; return i < 0 || j < 0 || i >= W || j >= H ? 0 : this.v[j * W + i]; }
   update(dt) {
     for (let n = this.waves.length - 1; n >= 0; n--) {

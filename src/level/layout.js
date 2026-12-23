@@ -53,13 +53,15 @@ cont(-20, -36, 'x'); cont(-20, -36, 'x', 1); cont20(-24, -43, 'z'); cont20(17, -
 box('barrier', -9.4, -33, 1.5, .3, 1.05, { surface: 'concrete', yaw: .2 }); box('barrier', 1.6, -31.5, 1.5, .3, 1.05, { surface: 'concrete' }); box('crate', 7.6, -36, .8, .8, 1.3, { surface: 'wood', yaw: .3 }); box('spool', -4.4, -38.4, .95, .6, 1.5, { surface: 'wood' }); box('barrier', 11.4, -41, 1.5, .3, 1.05, { surface: 'concrete', yaw: -.2 }); box('drums', -13, -42, .75, .6, 1.0, {}); box('winch', -1.5, -45, 1.1, .8, 1.3, {}); box('crate', 4.6, -43.6, .8, .8, 1.3, { surface: 'wood' });
 
 // covers: auto-derived around every low/tall solid that can hide a man
-for (const b of boxes) {
+export function coversOf(boxes) { const covers = []; for (const b of boxes) {
   if (b.y - b.hy > .3 || b.see || b.kind === 'wall' || b.y + b.hy < .9 || Math.max(b.hx, b.hz) < .5) continue; const low = b.y + b.hy < 1.5, cs = Math.cos(b.yaw), sn = Math.sin(b.yaw), G = .55;
   const put = (lx, lz, nx, nz, peek) => covers.push({ x: b.x + lx * cs + lz * sn, z: b.z - lx * sn + lz * cs, nx: nx * cs + nz * sn, nz: -nx * sn + nz * cs, low, peek }); // n = direction from cover spot toward the object (the protected side)
   if (low) { for (const s of [1, -1]) { if (b.hx > .5) put(0, s * (b.hz + G), 0, -s, 'over'); if (b.hz > .5) put(s * (b.hx + G), 0, -s, 0, 'over'); } }
   else { for (const s of [1, -1]) for (const e of [1, -1]) { put(e * (b.hx - .3), s * (b.hz + G), 0, -s, e * s > 0 ? 'right' : 'left'); put(s * (b.hx + G), e * (b.hz - .3), -s, 0, e * s > 0 ? 'left' : 'right'); } }
-}
+} return covers; }
+covers.push(...coversOf(boxes));
 export const layout = {
+  id: 1, name: 'Toy Factory', menuCam: [-9.4, 2.1, 37, 9],
   boxes, covers, bounds: { x0: -30, x1: 30, z0: -49.7, z1: 54 },
   start: { p: [-3, 0, 51], yaw: 0 }, crane: { x0: -15, x1: 9.6, z: -10, halfSpan: 6, height: 14, load: { from: [-2.7, 9.5, -17.5], to: [3.2, 1.25, -14.5] } },
   waterY: -2.2, ship: { x: 4, z: -63, len: 90, beam: 20, deckY: 5, gangway: { x: 9, z0: -49.6, z1: -53, y1: 1.6 } },
