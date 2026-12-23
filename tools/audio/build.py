@@ -7,22 +7,22 @@ def v(f, n, *a): return lambda: [f(*a, i) for i in range(n)]
 def one(f, *a): return lambda: [f(*a)]
 # name: (target, clips). target = loudest 100 ms (loops: 400 ms), K-weighted dB, at the sound's reference distance. THIS TABLE IS THE MIX.
 SHEETS = {
- 'blasters': (1, 128, {'blast': (-15, v(blast, 8)), 'bubble': (-14.5, v(bubble, 5)), 'bpop': (-24, v(bpop, 8)), 'lowpaint': (-27, v(lowpaint, 6))}),
+ 'blasters': (1, 128, {'blast': (-15, v(blast, 10)), 'bubble': (-14.5, v(bubble, 7)), 'bpop': (-24, v(bpop, 8)), 'lowpaint': (-27, v(lowpaint, 6))}),
  'feedback': (1, 112, {'hit': (-17.5, v(hit, 12)), 'head': (-17, v(head, 3))}),
- 'rescue': (2, 112, {'rescue': (-15, v(rescue, 5))}),
- 'splats': (1, 112, {'splat_mat': (-21, v(splat, 6, 'mat')), 'splat_hollow': (-20.5, v(splat, 6, 'hollow')), 'splat_block': (-20.5, v(splat, 5, 'block')), 'splat_body': (-20, v(splat, 5, 'body')), 'windup': (-21, v(windup, 3)), 'goo_launch': (-19, v(goo_launch, 5)), 'goo_whoosh': (-19, v(goo_whoosh, 4)), 'goo_splat': (-21, v(goo_splat, 5))}),
- 'handling': (1, 112, {'canpop': (-21, v(canpop, 3)), 'shake': (-22, v(shake, 3)), 'slam': (-20, v(slam, 3)), 'prime': (-23, v(prime, 2)), 'cell': (-22, v(cell, 6)), 'pump': (-22, v(pump, 3)), 'dry': (-24, v(dry, 3)), 'swap': (-25, v(swap, 2)), 'ads': (-32, v(ads, 2)), 'grab': (-30, v(grab, 3))}),
+ 'rescue': (2, 112, {'rescue': (-15, v(rescue, 7))}),
+ 'splats': (1, 96, {'splat_mat': (-21, v(splat, 8, 'mat')), 'splat_hollow': (-20.5, v(splat, 8, 'hollow')), 'splat_block': (-20.5, v(splat, 7, 'block')), 'splat_body': (-20, v(splat, 8, 'body')), 'windup': (-21, v(windup, 3)), 'goo_launch': (-19, v(goo_launch, 5)), 'goo_whoosh': (-19, v(goo_whoosh, 4)), 'goo_splat': (-21, v(goo_splat, 6))}),
+ 'handling': (1, 96, {'canpop': (-21, v(canpop, 6)), 'shake': (-22, v(shake, 6)), 'slam': (-20, v(slam, 6)), 'prime': (-23, v(prime, 6)), 'cell': (-22, v(cell, 6)), 'pump': (-22, v(pump, 6)), 'dry': (-24, v(dry, 3)), 'swap': (-25, v(swap, 2)), 'ads': (-32, v(ads, 2)), 'grab': (-30, v(grab, 3))}),
  'moves': (1, 96, {'step_mat': (-33, v(step, 8, 'mat')), 'step_hollow': (-32, v(step, 6, 'hollow')), 'step_block': (-32, v(step, 6, 'block')), 'jump': (-27, v(jump, 3)), 'land': (-26, v(land, 3)), 'splatted': (-18, v(splatted, 4)), 'lowglow': (-27, one(lowglow)), 'glow_land': (-23, v(glow_land, 3)), 'glow_hop': (-29, v(glow_hop, 4))}),
  'ui': (2, 112, {'ui_hover': (-35, one(ui, 'hover')), 'ui_click': (-28, one(ui, 'click')), 'ui_objective': (-27, one(ui, 'objective')), 'ui_checkpoint': (-26, one(ui, 'checkpoint')), 'ui_use': (-22, one(ui, 'use'))}),
- 'barks': (1, 80, {f'{k}{w}': ({'hum': -24, 'giggle': -18}.get(k, -20), v(bark, 3, k, w)) for k in KINDS for w in range(3)}),
+ 'barks': (1, 64, {f'{k}{w}': ({'hum': -24, 'giggle': -18}.get(k, -20), v(bark, 4 if k in ('spot', 'hurt', 'giggle', 'cheer', 'hum') else 3, k, w)) for k in KINDS for w in range(3)}),
  'dot': (1, 96, {'dot': (-22, v(dot, 12))}),
- 'big': (2, 112, {'flood': (-14.5, one(flood)), 'slimed': (-18, one(slimed)), 'respawn': (-21, one(respawn)), 'glow_bye': (-23, v(glow_bye, 3)), 'st_stage': (-19, one(stage)), 'st_wave': (-17.5, one(wave)), 'st_complete': (-12.5, one(complete)), 'clunk': (-19, one(clunk))}),
- 'far': (2, 80, {'toot': (-28, v(toot, 2)), 'chime': (-29, v(chime, 3)), 'bird': (-29, v(bird, 8)), 'toy': (-29, v(toy, 4))}),
+ 'big': (2, 96, {'flood': (-14.5, one(flood)), 'slimed': (-18, one(slimed)), 'respawn': (-21, one(respawn)), 'glow_bye': (-23, v(glow_bye, 3)), 'st_stage': (-19, one(stage)), 'st_wave': (-17.5, one(wave)), 'fill': (-19.5, v(fill, 3)), 'st_complete': (-12.5, one(complete)), 'clunk': (-19, one(clunk))}),
+ 'far': (2, 64, {'toot': (-28, v(toot, 2)), 'chime': (-29, v(chime, 3)), 'bird': (-29, v(bird, 8)), 'toy': (-29, v(toy, 4))}),
  'rooms': (2, 160, {'ir_' + k: (None, one(space, k)) for k in ROOMS}),
- 'beds': (2, 80, {'breeze~': (-36, one(breeze)), 'factory~': (-30, one(factory))}),
- 'machines': (1, 80, {'canal~': (-30, one(canal)), 'musicbox~': (-25, one(musicbox)), 'claw~': (-28, one(claw)), 'ding~': (-28, one(ding))}),
- # stereo where width matters; the rest is mono to save memory on phones
- **{k: (2 if k in ('m_pad', 'm_pluck') else 1, 112 if k in ('m_pad', 'm_pluck') else 80, {k + '~': (t, one(LAYERS[k]))}) for k, t in (('m_pad', -31.5), ('m_box', -27.5), ('m_pluck', -26.5), ('m_bass', -29), ('m_beat', -26), ('m_bells', -23.5), ('m_whistle', -24), ('m_brass', -28), ('m_sneak', -26))},
+ 'beds': (2, 64, {'breeze~': (-36, one(breeze)), 'factory~': (-30, one(factory))}),
+ 'machines': (1, 64, {'canal~': (-30, one(canal)), 'musicbox~': (-25, one(musicbox)), 'claw~': (-28, one(claw)), 'ding~': (-28, one(ding))}),
+ # stereo where width matters; the rest is mono (memory on phones), placed left or right and given a stereo room by audio.js
+ **{k: (c, q, {k + '~': (t, one(LAYERS[k]))}) for k, c, q, t in (('m_pad', 2, 80, -31.5), ('m_box', 1, 56, -27), ('m_pluck', 2, 96, -25.7), ('m_bass', 1, 48, -28.5), ('m_beat', 1, 64, -26), ('m_bells', 1, 64, -24), ('m_answer', 1, 64, -25.5), ('m_whistle', 1, 56, -25), ('m_brass', 1, 56, -28), ('m_sneak', 1, 56, -26))},
 }
 MARK, LEAD, GAP, PRE, POST = .1, .4, .08, .05, .1
 def write_wav(p, x):

@@ -24,45 +24,64 @@ def boing(f0, f1, sec, wob, r):
     n = N(sec); t = T(n); f = f0 + (f1 - f0) * (1 - np.exp(-t / .035)); f = f * (1 + wob * np.sin(2 * np.pi * 21 * t) * np.exp(-t / (sec * .3))); return (np.sin(2 * np.pi * np.cumsum(f) / SR) + .3 * np.sin(4 * np.pi * np.cumsum(f) / SR)) * env(n, .004, sec * .22)
 
 # ---- the two blasters
+def wetband(n, r, f, bw=260):
+    """a resonance that moves: noise folded round the pitch curve f. The heart of every squelch"""
+    w = lp(r.standard_normal(n), bw, 2); return w / (np.std(w) + 1e-9) * .35 * np.sin(2 * np.pi * np.cumsum(f * np.ones(n)) / SR)
+def flutter(n, r, f0, f1, depth=.7): u = T(n) / (n / SR); w = lp(r.standard_normal(n), 60); return 1 - depth + depth * (.5 + .5 * np.sin(2 * np.pi * np.cumsum(f0 + (f1 - f0) * u) / SR + 2.5 * w / (np.std(w) + 1e-9) * .4))
 def blast(i):
-    """Big Squeeze: low thump + cork pop + squelch. A soft 2 ms attack and nothing much above 5 kHz, so it is a pop and never a crack"""
-    r = rng('blast', i); n = N(.3); j = r.uniform(.94, 1.06); t = T(n)
-    thump = sat(tone(glide(n, 230 * j, 68 * j, .02)) * env(n, .002, .055), 1.6)
-    pop = bloop(n, 300 * j, 640 * j, .030, .022, .0018) + .5 * bloop(n, 520 * j, 1150 * j, .022, .012, .0018)
-    wob = .5 + .5 * np.sin(2 * np.pi * (85 - 130 * t) * t + r.uniform(0, 6)); sq = bp(noise(n, r), 420, 2100, 1) * env(n, .004, .038, .006) * wob
-    puff = lp(noise(n, r), 1100) * env(n, .002, .03)
-    return finish(soft(sat(norm(thump * .9 + pop * 1.25 + sq * 3 + puff * .7 + droplets(n, 11, r, .02, .16, (480, 1500), decay=.045)), 1.5), 5200), .05)
+    """Big Squeeze: rubbery thump + cork pop + the plastic tank ringing + a squirt of paint leaving. A soft 2 ms attack and little above 5 kHz, so it is a pop and never a crack.
+    Ten takes: pitch, order and wetness all move, and the tail is down before the next squeeze"""
+    r = rng('blast2', i); n = N(.36); j = 2 ** (r.permutation(5)[i % 5] * .012 + r.uniform(-.05, .05)); t = T(n); late = r.uniform(.001, .007)
+    thump = sat(tone(glide(n, 235 * j, 72 * j, r.uniform(.017, .024))) * env(n, .002, .058), 1.8) + .45 * sat(tone(glide(n, 400 * j, 150 * j, .018)) * env(n, .002, .034), 1.5)
+    pop = bloop(n, 300 * j, r.uniform(600, 690) * j, .030, .024, .0018) + .55 * bloop(n, 520 * j, r.uniform(1050, 1250) * j, .022, .013, .0018, late)
+    tank = modal(n, np.array([196, 318, 507, 760]) * j * r.uniform(.96, 1.04, 4), [.045, .034, .022, .013], [.7, .55, .35, .2], r, .001, .0022)
+    squirt = wetband(n, r, 620 * j + r.uniform(700, 1100) * np.exp(-((t - .022) / .03) ** 2), 330) * env(n, .006, r.uniform(.034, .046), .005) * flutter(n, r, r.uniform(65, 95), 40)
+    hiss = bp(noise(n, r), 900, 3400, 1) * env(n, .003, .02, .003); puff = lp(noise(n, r), 1100) * env(n, .002, .032)
+    return finish(soft(sat(norm(thump * .85 + pop * 1.15 + tank * .5 + squirt * 2.6 + hiss * .9 + puff * .7 + droplets(n, 16, r, .02, .22, (480, 1900), decay=.05) * 1.1), 1.6), 5400), .07)
 def bubble(i):
-    """Bubble Cannon: one big bloop with a cluster of smaller ones chasing it"""
-    r = rng('bubble', i); n = N(.62); y = sat(bloop(n, 105, 300, .13, .1, .006) * 1.2, 1.3) + sat(tone(glide(n, 170, 62, .03)) * env(n, .003, .07), 1.4) * .8 + lp(noise(n, r), 900) * env(n, .004, .05) * .8
-    for k in range(9): f = r.uniform(230, 700); y += bloop(n, f, f * r.uniform(1.6, 2.3), r.uniform(.04, .09), r.uniform(.03, .06), .004, .02 + k * .03 + r.uniform(0, .02)) * .75 * (1 - k * .06)
-    return finish(soft(y + droplets(n, 10, r, .15, .5, (700, 1900), decay=.12) * .6, 5000), .08)
-def bpop(i): r = rng('bpop', i); n = N(.12); f = r.uniform(560, 980); return finish(soft(bloop(n, f, f * 1.9, .028, .014, .0015) + bp(noise(n, r), 900, 3200, 1) * env(n, .0015, .005) * .5, 5000), .03)
+    """Bubble Cannon: air sucked in, one fat rubbery BLOOP, then a string of wobbling bubbles chasing it"""
+    r = rng('bubble2', i); n = N(.78); j = r.uniform(.93, 1.08); t = T(n); y = sat(bloop(n, 105 * j, 310 * j, .13, .11, .006) * 1.2, 1.4) + .45 * bloop(n, 212 * j, 640 * j, .12, .07, .006) + sat(tone(glide(n, 175, 62, .03)) * env(n, .003, .08), 1.5) * .8 + lp(noise(n, r), 1000) * env(n, .004, .05) * .8
+    y += modal(n, np.array([148, 243, 391]) * j, [.09, .06, .035], [.6, .4, .25], r, .002, .003) * .5 + wetband(n, r, glide(n, 420, 980, .06) * j, 240) * env(n, .012, .07, .01) * flutter(n, r, 34, 22) * 1.3
+    for k in range(11): f = r.uniform(230, 760); a = .02 + k * .034 + r.uniform(0, .025); q = bloop(n, f, f * r.uniform(1.5, 2.3), r.uniform(.04, .09), r.uniform(.03, .06), .004, a); y += (q * (1 + .4 * np.sin(2 * np.pi * r.uniform(22, 38) * t))) * .7 * (1 - k * .06)
+    return finish(soft(y + droplets(n, 16, r, .15, .65, (700, 2200), decay=.14) * .7, 5200), .1)
+def bpop(i): r = rng('bpop2', i); n = N(.16); f = r.uniform(520, 1020); return finish(soft(bloop(n, f, f * r.uniform(1.6, 2.1), .028, .015, .0015) + .35 * bloop(n, f * .5, f * .8, .03, .02, .002) + bp(noise(n, r), 900, 3600, 1) * env(n, .0015, .006) * .6 + droplets(n, 6, r, .012, .12, (900, 2600), decay=.03) * .8, 5400), .04)
 
 # ---- paint on things
 def splat(kind, i):
-    """slap, then flaps of paint, then drips; the surface underneath rings a little"""
-    r = rng('splat', kind, i); n = N(.5); hard = {'mat': 1500, 'hollow': 2600, 'block': 2300, 'body': 1900}[kind]
-    y = lp(noise(n, r), hard) * env(n, .002, .024) * 2.2 + tone(glide(n, 190, 82, .02)) * env(n, .002, .04) * .8
-    for k in range(3): y += bp(noise(n, r), 300, hard, 1) * env(n, .005, .016, .022 + k * r.uniform(.018, .03)) * 1.1 * .6 ** k
-    y += droplets(n, 16, r, .03, .38, (420, 1700), decay=.09) * .55
-    if kind == 'hollow': b = r.uniform(165, 215); y += modal(n, [b, b * 1.62, b * 2.71, b * 4.1], [.09, .06, .04, .02], [.9, .6, .4, .2], r, .001, .002) * .55      # big plastic toy box
-    if kind == 'block': b = r.uniform(380, 520); y += modal(n, [b, b * 2.6, b * 4.9], [.04, .02, .012], [1, .4, .2], r, .001, .0015) * .6                              # wooden block
-    if kind == 'body': y += bloop(n, 210, 420, .07, .05, .004, .01) * .8                                                                                                  # squashy tummy
-    return finish(soft(y, 4800), .06)
+    """slap, a wet sweep as the blob spreads, flaps that peel and fold, stretchy strings, then drips; the surface underneath rings a little"""
+    r = rng('splat2', kind, i); n = N(.68); t = T(n); hard = {'mat': 1700, 'hollow': 2700, 'block': 2500, 'body': 2000}[kind]; big = r.uniform(.8, 1.25); fat = r.uniform(.85, 1.2)
+    y = lp(noise(n, r), hard) * env(n, .002, .020 * fat) * 2.1 + sat(tone(glide(n, 205 / fat, 80 / fat, .02)) * env(n, .002, .05), 1.5) * .85 + .4 * tone(glide(n, 420 / fat, 190 / fat, .015)) * env(n, .002, .025)
+    y += wetband(n, r, 360 + r.uniform(700, 1150) * np.exp(-t / r.uniform(.028, .05)), 300) * env(n, .003, .05 * fat, .004) * flutter(n, r, r.uniform(48, 75), 24) * 2.1                       # the spreading squelch
+    at = .02
+    for k in range(int(r.integers(3, 6))): at += r.uniform(.018, .042); f = r.uniform(420, 1100); y += wetband(n, r, f * (1 + r.choice([-.45, .6]) * np.clip((t - at) / .05, 0, 1)), 380) * env(n, .006, .017, at) * 1.7 * .74 ** k   # flaps
+    for k in range(int(r.integers(1, 4))): f = r.uniform(260, 520); y += bloop(n, f, f * r.choice([.6, 1.8]), r.uniform(.05, .1), .035, .008, r.uniform(.05, .2)) * .42                                # strings letting go
+    y += droplets(n, int(26 * big), r, .02, .55, (420, 2300), decay=.11) * .75
+    if kind == 'hollow': b = r.uniform(158, 222); y += modal(n, [b, b * 1.62, b * 2.71, b * 4.1], [.11, .07, .045, .02], [.9, .6, .4, .2], r, .001, .002) * .6       # big plastic toy box
+    if kind == 'block': b = r.uniform(370, 530); y += modal(n, [b, b * 2.6, b * 4.9], [.045, .022, .012], [1, .4, .2], r, .001, .0015) * .6                            # wooden block
+    if kind == 'body': f = r.uniform(180, 240); y += (bloop(n, f, f * 2.1, .07, .06, .004, .008) + .5 * boing(f * 1.9, f * 1.2, n / SR, .16, r)) * .75                   # squashy tummy that jiggles
+    return finish(soft(sat(norm(y), 1.3), 5000), .1)
 # ---- the canister
-def canpop(i): r = rng('canpop', i); n = N(.42); return finish(soft(bloop(n, 260, 720, .03, .03, .002) * 1.3 + bp(noise(n, r), 500, 2600, 1) * env(n, .003, .012) * .9 + bp(noise(n, r), 1200, 4200, 1) * env(n, .02, .09, .03) * .35 + modal(n, [420, 910, 1500], [.04, .025, .015], [.5, .3, .15], r, .004, .001), 5200), .06)
+def canpop(i):
+    """twist, POP, and a fizzy sigh"""
+    r = rng('canpop2', i); n = N(.52); j = r.uniform(.92, 1.09); t = T(n); y = bloop(n, 250 * j, 740 * j, .03, .034, .002, .03) * 1.4 + .5 * bloop(n, 130 * j, 300 * j, .04, .05, .003, .03) + modal(n, [420 * j, 910 * j, 1500 * j], [.04, .025, .015], [.5, .3, .15], r, .034, .001)
+    for k in range(3): y += modal(n, [r.uniform(700, 900), 1700], [.008, .005], [.5, .2], r, k * .009, .001)
+    return finish(soft(y + bp(noise(n, r), 500, 2600, 1) * env(n, .003, .014, .03) + bp(noise(n, r), 1200, 4200, 1) * env(n, .02, .1, .05) * .4 * flutter(n, r, 30, 18, .5) + droplets(n, 9, r, .09, .45, (600, 1700), decay=.1) * .6, 5200), .08)
 def shake(i):
-    """quick strokes: liquid slosh with the mixing ball knocking at each end"""
-    r = rng('shake', i); n = N(.74); y = np.zeros(n)
+    """a hand shaking a full canister: thick slosh to and fro, the mixing ball knocking at each end, never quite in time"""
+    r = rng('shake2', i); n = N(.78); y = np.zeros(n); t = T(n); j = r.uniform(.92, 1.08); at = .02
     for k in range(5):
-        at = .02 + k * .13; b = r.uniform(620, 760); y += modal(n, [b, b * 1.7, b * 2.9], [.022, .015, .009], [1, .5, .25], r, at + r.uniform(0, .01), .0012) * (1, .8)[k % 2] * .8; y += bp(noise(n, r), 260, 1300, 1) * env(n, .03, .035, max(0, at - .01)) * 1.4
-        for q in range(3): f = r.uniform(280, 620); y += bloop(n, f, f * 1.7, .05, .025, .003, at + .02 + q * .025) * .4
-    return finish(soft(y, 4600), .05)
-def slam(i): r = rng('slam', i); n = N(.4); b = 330 * r.uniform(.96, 1.04); return finish(soft(tone(glide(n, 200, 80, .018)) * env(n, .0015, .06) + modal(n, [b, b * 1.9, b * 3.3], [.03, .02, .012], [1, .8, .4], r, 0, .001) + 1.6 * lp(noise(n, r), 2400) * env(n, .0015, .012) + bloop(n, 420, 640, .05, .05, .004, .045) * .35, 5000), .05)
-def prime(i): r = rng('prime', i); n = N(.3); y = modal(n, [540, 1130, 1900], [.02, .014, .008], [1, .5, .2], r, 0, .001) + modal(n, [720, 1480, 2300], [.022, .014, .008], [1, .5, .2], r, .075, .001); return finish(soft(y + bloop(n, 500, 900, .05, .03, .003, .085) * .5, 4600), .04)
-def cell(i): r = rng('cell', i); n = N(.26); f = 210 * (1.06 ** i); return finish(soft(bloop(n, f, f * 2.4, .07, .045, .004) + modal(n, [480, 990], [.02, .012], [.5, .25], r, .055, .001) + lp(noise(n, r), 1400) * env(n, .003, .016) * .6, 4200), .04)
-def pump(i): r = rng('pump', i); n = N(.36); u = np.clip(T(n) / .2, 0, 1); return finish(soft(bp(noise(n, r), 300, 1500, 1) * np.sin(np.pi * u) ** 1.5 * .9 + bloop(n, 170, 340, .16, .09, .03) * .7 + modal(n, [410, 860, 1400], [.025, .015, .01], [.9, .4, .2], r, .2, .001), 4200), .05)
+        v = r.uniform(.75, 1) * (1, .82)[k % 2]; b = r.uniform(600, 780) * j; y += modal(n, [b, b * 1.7, b * 2.9, b * 4.3], [.024, .016, .009, .005], [1, .5, .25, .12 * v], r, at + r.uniform(0, .008), .0012) * v * .8 + modal(n, [215 * j, 345 * j], [.04, .025], [.5, .3], r, at, .002) * v
+        up = k % 2; y += wetband(n, r, (380 + 520 * (np.clip((t - at) / .11, 0, 1) if up else 1 - np.clip((t - at) / .11, 0, 1))) * j, 300) * env(n, .035, .035, max(0, at - .015)) * 1.9 * v
+        for q in range(4): f = r.uniform(260, 700); y += bloop(n, f, f * r.uniform(1.4, 1.9), .05, .025, .003, at + .02 + q * .02) * .36
+        at += r.uniform(.118, .142)
+    return finish(soft(y, 4800), .06)
+def slam(i):
+    """full canister home: squashy thunk, click of the collar, paint settling"""
+    r = rng('slam2', i); n = N(.5); b = 330 * r.uniform(.93, 1.07); y = sat(tone(glide(n, 205, 78, .018)) * env(n, .0015, .07), 1.6) + modal(n, [b, b * 1.9, b * 3.3], [.035, .022, .012], [1, .8, .4], r, 0, .001) + 1.6 * lp(noise(n, r), 2400) * env(n, .0015, .013) + modal(n, [980, 1720], [.012, .008], [.5, .3], r, r.uniform(.045, .06), .001)
+    return finish(soft(y + bloop(n, 400, 640, .05, .05, .004, .06) * .4 + wetband(n, r, glide(n, 700, 380, .08), 240) * env(n, .02, .07, .05) * .8 + droplets(n, 8, r, .08, .4, (450, 1300), decay=.09) * .5, 5000), .07)
+def prime(i): r = rng('prime2', i); n = N(.36); j = r.uniform(.93, 1.07); g = r.uniform(.065, .085); y = modal(n, np.array([540, 1130, 1900]) * j, [.022, .014, .008], [1, .5, .2], r, 0, .001) + modal(n, np.array([720, 1480, 2300]) * j, [.024, .014, .008], [1, .5, .2], r, g, .001) + modal(n, [230 * j], [.04], [.6], r, g, .002); return finish(soft(y + bloop(n, 480 * j, 930 * j, .05, .035, .003, g + .01) * .6 + wetband(n, r, 900 * j, 300) * env(n, .015, .03, .02) * .6, 4800), .05)
+def cell(i): r = rng('cell2', i); n = N(.34); f = 205 * (1.075 ** i); return finish(soft(bloop(n, f, f * 2.4, .07, .05, .004) + .4 * bloop(n, f * 2, f * 4.6, .06, .03, .004) + modal(n, [480, 990, 1650], [.022, .013, .007], [.6, .3, .15], r, .055, .001) + lp(noise(n, r), 1400) * env(n, .003, .016) * .6 + wetband(n, r, glide(n, f * 2, f * 4, .06), 220) * env(n, .015, .035, .02) * .9 + droplets(n, 6, r, .09, .28, (600, 1500), decay=.06) * .5, 4600), .06)
+def pump(i): r = rng('pump2', i); n = N(.44); j = r.uniform(.92, 1.08); u = np.clip(T(n) / .2, 0, 1); return finish(soft(bp(noise(n, r), 300, 1700, 1) * np.sin(np.pi * u) ** 1.5 * .8 + wetband(n, r, (320 + 520 * u) * j, 260) * np.sin(np.pi * u) ** 1.5 * 1.2 + bloop(n, 170 * j, 350 * j, .16, .09, .03) * .8 + modal(n, np.array([410, 860, 1400]) * j, [.028, .016, .01], [.9, .4, .2], r, .2, .001) + droplets(n, 6, r, .22, .38, (500, 1300), decay=.05) * .5, 4400), .06)
 def dry(i): r = rng('dry', i); n = N(.2); return finish(soft(bp(noise(n, r), 300, 1500, 1) * env(n, .006, .025) * (.5 + .5 * np.sign(np.sin(2 * np.pi * 62 * T(n)))) + bloop(n, 340, 210, .08, .035, .003) * .9, 3200), .04)
 def swap(i): r = rng('swap', i); n = N(.34); return finish(soft(bp(noise(n, r), 250, 1500, 1) * np.sin(np.pi * np.clip(T(n) / .22, 0, 1)) ** 2 + bloop(n, 260, (520, 610)[i], .09, .05, .006, .13) * .7, 3600), .05)
 def ads(i): r = rng('ads', i); n = N(.16); a, b = ((300, 430), (430, 300))[i]; return finish(soft(bloop(n, a, b, .07, .03, .008) + bp(noise(n, r), 300, 1200, 1) * env(n, .012, .03), 2600), .04)
@@ -73,13 +92,17 @@ def lowpaint(i): r = rng('lowp', i); n = N(.12); f = HZ(scale(5 + i)); return fi
 def hit(i): r = rng('hit'); n = N(.16); m = scale(4 + i); return finish(soft(marimba(m, r, .05, n) + .35 * bloop(n, HZ(m) * .5, HZ(m) * .75, .03, .018, .002), 5200), .04)
 def head(i): r = rng('head', i); n = N(.34); y = glock(scale(9 + i), r, .1, n) * .7; put(y, glock(scale(11 + i), r, .1, n), .045, .7); return finish(soft(y, 5200), .06)
 def rescue(i):
-    """gloom to glow: squashed squeak, a rubbery stretch, POP, then a run of bells and a happy two-note chirp"""
-    r = rng('rescue', i); n = N(1.55); y = np.zeros((n, 2)); m = N(.24); u = T(m) / .24; j = 2 ** (i / 12 * .8)
-    f = 330 * j * (1 + .9 * u ** 2.2) * (1 + .07 * np.sin(2 * np.pi * 24 * T(m))); sq = sum(np.sin(k * 2 * np.pi * np.cumsum(f) / SR) * a for k, a in ((1, 1), (2, .35), (3, .18))) * gate(m, .03, .04) * (.5 + .5 * u); put(y, lp(sq, 2600), 0, .42)
-    put(y, bloop(N(.2), 240 * j, 760 * j, .05, .045, .002), .225, .95); put(y, tone(glide(N(.25), 190, 74, .025)) * env(N(.25), .002, .06), .225, .8); put(y, lp(noise(N(.2), r), 1800) * env(N(.2), .002, .03), .225, .9)
-    y += sparkle(n, r, .27, .72, 5 + i, 13 + i, 9, .34, .2)
-    for at, a in ((.66, 0), (.80, 5)): m = N(.13); f = HZ(81 + (i % 2) * 2 + a) * (1 + .15 * np.sin(np.pi * np.clip(T(m) / .12, 0, 1)) ** 1.2); put(y, tone(f) * gate(m, .012, .05), at, .22)
-    return finish(soft(y, 6000), .3)
+    """gloom to glow: a squashed squeak that stretches like toffee, a fat rubbery POP with a burst of paint, then the toy band answers: a warm chord, bells dancing up and a happy little 'oo-wee!'"""
+    r = rng('rescue2', i); n = N(1.75); y = np.zeros((n, 2)); m = N(.24); u = T(m) / .24; j = 2 ** ((0, 2, -1, 4, 1, 3, -2)[i % 7] / 12); wob = r.uniform(20, 28)
+    f = 320 * j * (1 + r.uniform(.8, 1.1) * u ** 2.2) * (1 + .07 * np.sin(2 * np.pi * wob * T(m))); sq = sum(np.sin(k * 2 * np.pi * np.cumsum(f) / SR) * a / (1 + ((k * f - (700 + 1300 * u)) / 700) ** 2) for k, a in enumerate((1.6, 1.2, 1.2, 1, .8, .6), 1)) * gate(m, .03, .04) * (.5 + .5 * u); put(y, lp(sq, 3000), 0, .42); put(y, wetband(m, r, 500 + 900 * u, 300) * gate(m, .06, .03) * u, 0, .9)
+    p = N(.3); put(y, bloop(p, 235 * j, 780 * j, .05, .05, .002), .225, .95); put(y, .5 * bloop(p, 470 * j, 1500 * j, .04, .022, .002), .228, .8); put(y, sat(tone(glide(p, 200, 72, .025)) * env(p, .002, .075), 1.5), .225, .85); put(y, lp(noise(p, r), 2200) * env(p, .002, .032), .225, .9); put(y, wetband(p, r, glide(p, 1300, 420, .05), 320) * env(p, .004, .05), .23, 1.1)
+    for c in (-.7, .7): put(y, pan(droplets(N(.6), 14, r, 0, .5, (600, 2200), decay=.12), c), .25, .55)
+    root = (62, 66, 69, 62, 64, 66, 69)[i % 7]; ch = {62: (50, 62, 66, 69), 66: (47, 62, 66, 71), 69: (50, 62, 69, 74), 64: (45, 64, 69, 73)}[root]
+    for k, q in enumerate(ch): put(y, pan(marimba(q, r, .34, N(1.5)) + .3 * pluck(q + 12, r, .3, N(1.5)), (-.4, -.1, .15, .4)[k]), .245 + k * .014, .34)
+    y += sparkle(n, r, .30, .72, (5, 7, 6, 8, 5, 9, 4)[i % 7], (13, 14, 12, 15, 15, 13, 14)[i % 7], (9, 7, 10, 8, 11, 7, 9)[i % 7], .3, .24)
+    for at, a, d in (((.64, 0, .12), (.78, 5, .2)), ((.62, 5, .1), (.74, 0, .1), (.86, 7, .18)), ((.66, 2, .26),))[i % 3]:                                                                       # 'oo-wee!'
+        m = N(d + .05); f = HZ(78 + (i % 2) * 3 + a) * (.9 + .16 * np.sin(np.pi * np.clip(T(m) / d, 0, 1)) ** .8) * (1 + .012 * np.sin(2 * np.pi * 7 * T(m))); put(y, (tone(f) + .22 * tone(f * 2) + bp(noise(m, r), 900, 2600, 1) * .12) * gate(m, .018, .06), at, .2)
+    return finish(soft(y + conv(y, space('hall')) * .10, 6200), .35)
 def flood(i=0):
     """a zone blooms: airy rush, harp run up four octaves, warm major-ninth swell, long bell shimmer"""
     r = rng('flood', i); n = N(5.6); t = T(n); y = np.zeros((n, 2)); rush = np.exp(-((t - .85) / .42) ** 2)
@@ -100,7 +123,10 @@ def windup(i):
     return finish(soft(y * gate(n, .06, .05), 3000), .04)
 def goo_launch(i): r = rng('gl', i); n = N(.4); j = r.uniform(.9, 1.1); return finish(soft(sat(bloop(n, 120 * j, 340 * j, .11, .07, .008) * 1.3, 1.5) + bp(noise(n, r), 250, 1100, 1) * env(n, .02, .05) * (.5 + .5 * np.sin(2 * np.pi * 38 * T(n))) * 2.4 + bloop(n, 300 * j, 700 * j, .07, .04, .003, .06) * 1.1, 3200), .06)
 def goo_whoosh(i): r = rng('gw', i); n = N(.42); t = T(n); e = np.exp(-((t - .16) / .07) ** 2); f = 420 * (1 - .35 * np.clip((t - .08) / .2, 0, 1)); return finish(soft(bp(noise(n, r), 260, 1300, 1) * e * 1.6 + tone(f * (1 + .06 * np.sin(2 * np.pi * 19 * t))) * e * .55, 3000), .08)
-def goo_splat(i): r = rng('gs', i); n = N(.55); y = lp(noise(n, r), 1000) * env(n, .003, .035) * 2 + tone(glide(n, 150, 70, .03)) * env(n, .003, .06) + droplets(n, 10, r, .04, .4, (300, 1000), (.01, .025), .1) * 1.3 + bp(noise(n, r), 350, 1300, 1) * env(n, .003, .03) * 1.6 + bloop(n, 420, 190, .16, .07, .02, .05) * .6; return finish(soft(y, 2800), .08)
+def goo_splat(i):
+    """thicker and lower than paint: a dull slap, a long gloopy slide, fat bubbles"""
+    r = rng('gs2', i); n = N(.72); t = T(n); y = lp(noise(n, r), 1000) * env(n, .003, .035) * 1.9 + tone(glide(n, 155, 68, .03)) * env(n, .003, .07) + droplets(n, 13, r, .04, .5, (280, 1000), (.01, .025), .12) * 1.3 + bp(noise(n, r), 350, 1300, 1) * env(n, .003, .03) * 1.3 + bloop(n, r.uniform(380, 460), 185, .16, .08, .02, .05) * .6
+    return finish(soft(y + wetband(n, r, 260 + r.uniform(450, 700) * np.exp(-t / .07), 220) * env(n, .006, .09, .01) * flutter(n, r, 30, 14) * 1.7, 2900), .1)
 # ---- Glows (rescued friends)
 def glow_land(i): r = rng('gland', i); y = np.zeros(N(.6)); put(y, boing(230 + 20 * i, 420 + 30 * i, .45, .12, r), 0, .6); put(y, lp(noise(N(.1), r), 800) * env(N(.1), .003, .02), 0, 1.); put(y, glock(scale(10 + i), r, .12), .07, .3); return finish(soft(y, 4200), .1)
 def glow_hop(i): r = rng('ghop', i); return finish(soft(boing(250 + 25 * i, 470 + 35 * i, .22, .06, r), 2600), .05)

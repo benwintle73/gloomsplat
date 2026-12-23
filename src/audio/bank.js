@@ -1,10 +1,10 @@
 // Sound bank: fetches the sprite sheets listed in manifest.json, decodes them and cuts them into AudioBuffers.
 // Decoding uses an OfflineAudioContext, so it can run on the loading screen before any user gesture.
 // mp3 encoder delay differs per browser, so every mp3 sheet carries a click at a known time and cuts are made relative to it.
-const ORDER = ['blasters', 'feedback', 'splats', 'rescue', 'handling', 'moves', 'ui', 'dot', 'barks', 'rooms', 'big', 'm_pad', 'm_box', 'm_sneak', 'beds', 'm_pluck', 'm_bass', 'm_beat', 'machines', 'm_bells', 'm_whistle', 'm_brass', 'far'];
+const ORDER = ['blasters', 'feedback', 'splats', 'rescue', 'handling', 'moves', 'ui', 'dot', 'barks', 'rooms', 'big', 'm_pad', 'm_box', 'm_sneak', 'beds', 'm_pluck', 'm_bass', 'm_beat', 'machines', 'm_bells', 'm_answer', 'm_whistle', 'm_brass', 'far'];
 const nap = () => new Promise(r => setTimeout(r));
 export class Bank {
-  constructor(base, sr) { this.sr = sr; this.base = base; this.snd = new Map(); this.failed = []; this.ready = null; this.onsheet = null; }
+  constructor(base, sr) { this.sr = sr; this.mono = !!sr; /* phones: loops fold to one channel, which halves the big buffers */ this.base = base; this.snd = new Map(); this.failed = []; this.ready = null; this.onsheet = null; }
   load() { return this.ready ||= this._load().catch(e => { console.warn('audio bank unavailable:', e.message); }); }
   get(name) { return this.snd.get(name); }
   async _load() {
@@ -19,7 +19,7 @@ export class Bank {
     return this;
   }
   cut(src, sh, man) {
-    const sr = src.sampleRate, ch = Array.from({ length: src.numberOfChannels }, (_, c) => src.getChannelData(c)); let off = 0;
+    const sr = src.sampleRate, ch = Array.from({ length: src.numberOfChannels }, (_, c) => src.getChannelData(c)); let off = 0; if (this.mono && sh.loop && ch.length > 1) { const [a, b] = ch.splice(0, 2, src.getChannelData(0)); for (let i = 0; i < a.length; i++) a[i] = (a[i] + b[i]) * .6; }
     if (sh.file.endsWith('.mp3')) { const a = ch[0], end = Math.min(a.length, sr * .32 | 0); let m = 0, at = 0; for (let i = 0; i < end; i++) { const v = Math.abs(a[i]); if (v > m) { m = v; at = i; } } off = at - Math.round(man.mark * sr); sh.offset = off; }
     for (const name in sh.s) this.snd.set(name, sh.s[name].map(([s, d, g]) => {
       const s0 = Math.max(0, Math.round(s * sr) + off), len = Math.min(Math.round(d * sr), ch[0].length - s0), b = new AudioBuffer({ length: len, numberOfChannels: ch.length, sampleRate: sr });

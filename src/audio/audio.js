@@ -10,9 +10,10 @@ const SURF = { metal: 'hollow', wood: 'block', concrete: 'mat' };               
 const BARKS = new Set(['spot', 'taunt', 'giggle', 'flank', 'cover', 'reload', 'hurt', 'mandown', 'lost', 'dizzy', 'cheer']);
 // inside boxes: [room, x0, x1, z0, z1, feather]
 const INSIDE = [['tunnel', -7.4, 4.8, 19.03, 21.37, 1.2], ['hall', 16, 30, -26, -2, 1.6], ['booth', -4.6, -.8, -11.2, -7.5, .7]];
-const MUSIC = ['m_pad', 'm_box', 'm_pluck', 'm_bass', 'm_beat', 'm_bells', 'm_whistle', 'm_brass', 'm_sneak'];
-// Which lead tune plays in each 16-bar round (34 s): long rests and turn-taking keep ten minutes from wearing thin. 0 none, 1 bells, 2 whistle
-const LEAD = [1, 0, 2, 0, 1, 2, 0, 0, 2, 1, 0], REST = [0, 0, 0, 1, 0, 0, 1]; // REST: rounds where the ukulele sits out when nothing is happening
+const MUSIC = ['m_pad', 'm_box', 'm_pluck', 'm_bass', 'm_beat', 'm_bells', 'm_answer', 'm_whistle', 'm_brass', 'm_sneak'];
+const SEAT = { m_box: .18, m_bells: -.1, m_answer: .38, m_whistle: -.32, m_brass: .28, m_sneak: -.22, m_beat: .05 }; // where each player sits (-1 left .. 1 right)
+// Who leads in each 24-bar round (51 s, A B A), counted from the moment the tune is won back: rests and turn-taking keep ten minutes from wearing thin. Letters: b bells, a melodica answer, w whistle
+const LEAD = ['ba', '', 'w', 'b', 'a', 'baw', '', 'ba', 'w', '', 'bw', 'a'], REST = [0, 0, 0, 0, 1, 0, 0, 0, 0, 1]; // REST: rounds where the ukulele sits out when nothing is happening
 
 class AudioEngine {
   constructor(G) {
@@ -33,7 +34,7 @@ class AudioEngine {
   pause() { if (!this.ctx) return; const t = this.ctx.currentTime; this.vol.gain.cancelScheduledValues(t); this.vol.gain.setTargetAtTime(0, t, .025); clearTimeout(this.offT); this.offT = setTimeout(() => { this.on = false; this.ctx.suspend?.().catch(() => { }); }, 130); }
   volume() { return clamp(this.G.settings.volume ?? .8, 0, 1) ** 1.6; }
   fresh() { // a new game after the ending
-    this.done = this.won = this.dead = false; this.heat = 0; this.layer = {}; if (this.jingle) { this.kill(this.jingle, .15); this.jingle = null; } if (!this.ctx) return; const t = this.ctx.currentTime; for (const k of MUSIC) { const l = this.loops.get(k); if (l) { l.g.gain.cancelScheduledValues(t); l.g.gain.setTargetAtTime(0, t, .1); l.v = 0; } }
+    this.done = this.won = this.dead = false; this.heat = 0; this.layer = {}; this.fillEnd = this.party = this.lull = 0; if (this.jingle) { this.kill(this.jingle, .15); this.jingle = null; } if (!this.ctx) return; const t = this.ctx.currentTime; for (const k of MUSIC) { const l = this.loops.get(k); if (l) { l.g.gain.cancelScheduledValues(t); l.g.gain.setTargetAtTime(0, t, .1); l.v = 0; } }
   }
   attach(ctx) { // builds the graph on any BaseAudioContext (tests pass an OfflineAudioContext)
     const x = this.ctx = ctx, gain = (v = 1) => { const g = x.createGain(); g.gain.value = v; return g; }; this.voices.length = 0; this.loops.clear(); this.layer = {}; this.bus = {}; this.duck = {};
@@ -48,6 +49,7 @@ class AudioEngine {
   startLoops() { // called when both the context and the bank exist; safe to call twice. Everything rhythmic shares t0, so music, factory and music box stay in step
     if (!this.ctx || this.loops.size) return; const x = this.ctx, t0 = this.t0 = x.currentTime + .12; this.beat = this.bank.man?.beat || .5333333;
     for (const r of ROOMS) { const ir = this.bank.get('ir_' + r)?.[0]; if (!ir) continue; const c = x.createConvolver(), g = x.createGain(); c.normalize = false; c.buffer = this.atRate(ir.b); g.gain.value = ir.g * ir.b.sampleRate / x.sampleRate; this.roomIn[r].connect(c).connect(g).connect(this.wet); }
+    const sr = this.G.mobile ? null : this.bank.get('ir_lane')?.[0]; this.stage = null; if (sr) { const c = x.createConvolver(), g = x.createGain(); c.normalize = false; c.buffer = this.atRate(sr.b); g.gain.value = sr.g * sr.b.sampleRate / x.sampleRate; this.stage = x.createGain(); this.stage.connect(c).connect(g).connect(this.bus.music); } // the band's own small stereo room (desktop only: a phone speaker would not show it)
     for (const k of MUSIC) this.loop(k, k, 'music', t0); this.loop('breeze', 'breeze', 'ambience', t0); this.loop('factory', 'factory', 'ambience', t0);
     this.loop('canal', 'canal', 'ambience', t0, true); this.loop('musicbox', 'musicbox', 'world', t0, true); this.loop('claw', 'claw', 'world', t0, true); this.loop('ding', 'ding', 'world', t0, true); this.beds(1, true);
   }
@@ -55,11 +57,14 @@ class AudioEngine {
     const sr = this.ctx.sampleRate; if (b.sampleRate === sr) return b; const k = b.sampleRate / sr, n = Math.floor((b.length - 1) / k), o = new AudioBuffer({ length: n, numberOfChannels: b.numberOfChannels, sampleRate: sr }); for (let c = 0; c < b.numberOfChannels; c++) { const s = b.getChannelData(c), d = o.getChannelData(c); for (let i = 0; i < n; i++) { const p = i * k, j = p | 0; d[i] = s[j] + (s[j + 1] - s[j]) * (p - j); } } return o;
   }
   loop(key, name, bus, t, spatial) {
-    const s = this.bank.get(name)?.[0]; if (!s) return; const x = this.ctx, src = x.createBufferSource(), g = x.createGain(), lp = x.createBiquadFilter(); src.buffer = s.b; src.loop = true; g.gain.value = 0; lp.type = 'lowpass'; lp.frequency.value = 20000; lp.Q.value = .3; src.connect(lp).connect(g); let p = null;
-    if (spatial) { p = this.panner(0, 0, 0, false); g.connect(p).connect(this.bus[bus]); const w = x.createGain(); w.gain.value = .2; p.connect(w).connect(this.send); } else g.connect(this.bus[bus]); src.start(t); this.loops.set(key, { g, lp, p, k: s.g, v: 0, src });
+    const s = this.bank.get(name)?.[0]; if (!s) return; const x = this.ctx, src = x.createBufferSource(), g = x.createGain(), lp = x.createBiquadFilter(); src.buffer = s.b; src.loop = true; g.gain.value = 0; lp.type = 'lowpass'; lp.frequency.value = 20000; lp.Q.value = .3; src.connect(lp).connect(g); let p = null, k = s.g, out = g;
+    if (spatial) { p = this.panner(0, 0, 0, false); g.connect(p).connect(this.bus[bus]); const w = x.createGain(); w.gain.value = .2; p.connect(w).connect(this.send); } else {
+      if (SEAT[key] && x.createStereoPanner) { const q = x.createStereoPanner(); q.pan.value = SEAT[key]; g.connect(q); out = q; k *= Math.SQRT2; } out.connect(this.bus[bus]); // a panner feeds each side 3 dB less than a plain mono source would
+      if (this.stage && bus === 'music' && key !== 'm_bass') { const w = x.createGain(); w.gain.value = key === 'm_beat' ? .10 : .20; out.connect(w).connect(this.stage); }
+    } src.start(t); this.loops.set(key, { g, lp, p, k, v: 0, src });
   }
   setLoop(key, v, tau = .25, at) { const l = this.loops.get(key); if (!l || Math.abs(l.v - v) < .003 && (v || !l.v)) return; l.v = v; const t = this.ctx.currentTime, g = l.g.gain; g.cancelScheduledValues(t); l.at = at ?? t; g.setTargetAtTime(v * l.k, l.at, tau); }
-  tint(key, f, tau = .4) { this.loops.get(key)?.lp.frequency.setTargetAtTime(f, this.ctx.currentTime, tau); }
+  tint(key, f, tau = .4) { const l = this.loops.get(key); if (l && Math.abs(f / (l.f || 1) - 1) > .02) { l.f = f; l.lp.frequency.setTargetAtTime(f, this.ctx.currentTime, tau); } }
   // ---------------------------------------------------------------- voices
   panner(px, py, pz, hrtf) { const p = this.ctx.createPanner(); p.panningModel = hrtf ? 'HRTF' : 'equalpower'; p.distanceModel = 'linear'; p.rolloffFactor = 0; this.place(p, px, py, pz); return p; }
   place(p, a, b, c) { if (p.positionX) { p.positionX.value = a; p.positionY.value = b; p.positionZ.value = c; } else p.setPosition(a, b, c); }
@@ -130,9 +135,9 @@ class AudioEngine {
     on('player:death', () => { this.dead = true; this.streak = 0; this.duckBig = 1.4; this.play('slimed', { bus: 'music', vary: 0, send: 0 }); });
     on('player:step', p => this.play('step_' + (SURF[p.surface] || 'mat'), { group: 'step', gain: p.crouch ? .45 : p.sprint ? 1.4 : 1, rate: p.sprint ? 1.04 : 1, vary: .06, pan: p.foot ? .1 : -.1, send: .08 }));
     on('player:land', p => this.play('land', { group: 'step', gain: clamp((p.speed || 4) / 5, .5, 1.3) })); on('player:jump', () => this.play('jump', { group: 'step' }));
-    on('mission:radio', p => this.radio(p)); on('mission:stage', p => { this.pend.stage = p.stage; this.dead = false; if (this.won) this.fresh(); if (p.stage === 0) this.heat = 0; }); on('mission:objective', () => { this.pend.obj = true; }); on('mission:checkpoint', () => { this.pend.check = true; });
+    on('mission:radio', p => this.radio(p)); on('mission:stage', p => { this.pend.stage = p.stage; this.dead = false; if (p.stage > 0) this.fill(1.5); if (this.won) this.fresh(); if (p.stage === 0) this.heat = 0; }); on('mission:objective', () => { this.pend.obj = true; }); on('mission:checkpoint', () => { this.pend.check = true; });
     on('mission:respawn', () => { this.dead = false; this.heat = 0; this.quiet = true; this.play('respawn', { bus: 'ui', vary: 0, send: 0 }); }); on('mission:crane', p => { this.craneOn = !!p.on; if (p.on) this.play('ui_use', { bus: 'ui', vary: 0, send: 0 }); });
-    on('colour:flood', () => { if (this.won) return; this.pend.flood = true; const t = now(); if (t - (this.lastFlood ?? -9) < 1) return; this.lastFlood = t; this.duckBig = 1.6; this.bloomT = 20; this.play('flood', { bus: 'music', vary: 0, send: 0, gain: 1.1 }); });
+    on('colour:flood', () => { if (this.won) return; this.pend.flood = true; const t = now(); if (t - (this.lastFlood ?? -9) < 1) return; this.lastFlood = t; this.duckBig = 1.6; this.bloomT = 20; this.play('flood', { bus: 'music', vary: 0, send: 0, gain: 1.1 }); this.fill(2.2); this.party = t + 40; });
     on('mission:win', () => this.finale()); on('mission:complete', () => { this.done = true; this.craneOn = false; if (!this.won) this.finale(); this.settle(); });
     on('settings', p => { if (p.key === 'volume' && this.ctx && this.on) this.vol.gain.setTargetAtTime(this.volume(), now(), .03); });
   }
@@ -149,6 +154,10 @@ class AudioEngine {
   }
   settle() { // update() stops at the score screen: leave a calm, colourful version of the tune running for as long as they look at it
     if (!this.ctx) return; const t = this.ctx.currentTime, at = Math.max(t, this.after || t); for (const [k, v] of [['m_pad', 1], ['m_box', .8], ['m_pluck', .8]]) { this.setLoop(k, v, 1.2, at); this.tint(k, 9000); } for (const k of ['musicbox', 'claw', 'ding']) this.setLoop(k, 0, .4); for (const b of BUSES) this.duck[b].gain.setTargetAtTime(b === 'ambience' ? .7 : 1, t, .4);
+  }
+  fill(wait = 0) { // one bar of hands and drums on the next bar line; the drummer rests under it and every new instrument waits for its landing
+    if (!this.ctx || !this.loops.size || this.won || this.dead) return; const t = this.ctx.currentTime, bar = 4 * this.beat; if (t < (this.fillEnd || 0) + 9) return; const at = this.t0 + Math.ceil(Math.max(0, t + wait + .06 - this.t0) / bar) * bar, l = this.loops.get('m_beat'); this.fillEnd = at + bar;
+    this.play('fill', { bus: 'music', delay: at - t, vary: 0, send: 0, gain: .7 + .3 * (this.G.colour?.shown ?? 1) }); if (l?.v) { l.g.gain.setTargetAtTime(l.v * l.k * .15, at, .02); l.g.gain.setTargetAtTime(l.v * l.k, at + bar - .03, .012); }
   }
   stir(a, cap = 1) { if (this.heat < cap) this.heat = Math.min(cap, this.heat + a); this.calm = 0; }
   // ---------------------------------------------------------------- per frame
@@ -184,11 +193,13 @@ class AudioEngine {
   score(dt, M, db = 0) { // colour won back -> how many instruments; creatures nearby -> how lively. Entries land on the bar (tiptoe layer: on the beat)
     if (this.won) return; this.calm += dt; let n = 0, close = 0; const e = this.G.player.pos; for (const q of this.G.enemies.list || []) if (q.alive) { n++; const d = Math.hypot(q.pos.x - e.x, q.pos.z - e.z); close = Math.max(close, 1 - smooth(14, 26, d)); } this.live = n; if (this.calm > 2.5) this.heat = Math.max(0, this.heat - dt * (n ? .05 : .16)); this.near += (close - this.near) * (1 - Math.exp(-dt * 1.5));
     let h = this.dead ? 0 : Math.max(this.heat, .4 * this.near); if (M?.stage === 3 && !this.dead) h = Math.max(h, .5 + .35 * (M.hold || 0)); this.threat = h; const c = this.dead ? 0 : clamp((this.G.colour?.shown ?? 0) + .15 * smooth(0, 12, this.bloomT), 0, 1);
-    const t = this.ctx.currentTime, bt = this.beat, el = Math.max(0, t - this.t0), next = k => this.t0 + Math.ceil(el / k) * k, round = Math.floor((el + bt) / (64 * bt)), lead = LEAD[round % LEAD.length], rest = REST[round % REST.length] && h < .2 ? .35 : 1, thin = 1 - .55 * db, tune = smooth(.38, .5, c);
-    const lv = (k, v, q = 4 * bt) => { v *= k === 'm_pad' ? 1 : thin; const o = this.layer[k] || 0; if (Math.abs(o - v) < .04 && (v || !o)) return; this.layer[k] = v; const w = this.loops.get(k)?.at || 0; this.setLoop(k, v, v > o ? .18 : .9, v > o && o < .05 ? Math.max(t, next(q)) : v && w > t ? w : t); };
-    lv('m_pad', this.dead ? .5 : 1 - .3 * smooth(.4, .9, h)); this.tint('m_pad', lerp(650, 9000, c * c)); lv('m_box', this.dead ? .4 : (1 - .45 * smooth(.2, .5, c)) * (1 - .4 * smooth(.3, .6, h)) * (lead && tune > .5 ? .5 : 1)); this.tint('m_box', lerp(1900, 12000, c));
+    const t = this.ctx.currentTime, bt = this.beat, el = Math.max(0, t - this.t0), next = k => this.t0 + Math.ceil(el / k) * k, round = Math.floor((el + bt) / (96 * bt)), tune = smooth(.38, .5, c), turn = round - (tune > .5 ? this.tuneAt ??= round : this.tuneAt = round), lead = LEAD[turn % LEAD.length] || (t < (this.party || 0) ? 'ba' : ''), rest = REST[turn % REST.length] && h < .2 ? .35 : 1, thin = 1 - .55 * db;
+    if (h < .22) this.lull = (this.lull || 0) + dt; else if (h > .42) { if (this.lull > 6) this.fill(); this.lull = 0; } // calm to action: a pick-up, then the whole band lands together
+    const lv = (k, v, q = 4 * bt) => { v *= k === 'm_pad' ? 1 : thin; const o = this.layer[k] || 0; if (Math.abs(o - v) < .04 && (v || !o)) return; this.layer[k] = v; const w = this.loops.get(k)?.at || 0; this.setLoop(k, v, v > o ? .18 : .9, v > o && o < .05 ? Math.max(t, next(q), q > bt && this.fillEnd > t ? this.fillEnd : 0) : v && w > t ? w : t); };
+    lv('m_pad', this.dead ? .5 : (1 - .3 * smooth(.4, .9, h)) * (.72 + .28 * smooth(0, .3, c))); this.tint('m_pad', lerp(650, 9000, c * c)); lv('m_box', this.dead ? .4 : (.72 + .28 * smooth(0, .2, c)) * (1 - .45 * smooth(.2, .5, c)) * (1 - .4 * smooth(.3, .6, h)) * (tune > .5 && /b/.test(lead) ? .4 : 1)); this.tint('m_box', lerp(1900, 12000, c)); for (const k of ['m_pluck', 'm_beat', 'm_sneak', 'm_answer']) this.tint(k, lerp(2400, 16000, c)); // a grey factory sounds like it is behind a blanket
     lv('m_pluck', Math.max(smooth(.04, .16, c), .7 * smooth(.45, .65, h)) * rest); lv('m_bass', Math.max(smooth(.12, .24, c) * .9, smooth(.35, .55, h)) * (rest < 1 ? .5 : 1)); lv('m_beat', Math.max(smooth(.28, .44, c) * .8, smooth(.42, .65, h)) * (rest < 1 ? .6 : 1)); lv('m_sneak', smooth(.12, .3, h) * (1 - .35 * smooth(.6, .9, c)), bt);
-    lv('m_bells', lead === 1 ? tune : 0); lv('m_whistle', lead === 2 ? tune : 0); lv('m_brass', Math.max(smooth(.66, .8, c) * (rest < 1 ? 0 : lead === 0 ? .8 : .6), smooth(.75, .95, h)));
+    // before the tune is back, the melodica quietly answers the music box; a zone won always gets the full call and answer
+    lv('m_bells', /b/.test(lead) ? tune : 0); lv('m_whistle', /w/.test(lead) ? tune * (/b/.test(lead) ? .6 : 1) : 0); lv('m_answer', tune > .5 ? (/a/.test(lead) ? 1 : 0) : .65 * smooth(.2, .3, c) * (round % 2)); lv('m_brass', Math.max(smooth(.66, .8, c) * (rest < 1 ? 0 : lead ? .6 : .8), smooth(.75, .95, h)));
   }
   life(dt, P) { // small things happening elsewhere. Birds come back with the colour; rescued friends hum to themselves
     const T = this.lifeT, e = P.pos, c = this.glow, o = (r0, r1, y) => { const a = rnd(6.283), r = rnd(r0, r1); return { pos: { x: e.x + Math.cos(a) * r, y, z: e.z + Math.sin(a) * r }, bus: 'ambience', group: 'life', ref: 14, max: 60, occ: false, vary: .03 }; }, due = (k, a, b) => (T[k] -= dt) <= 0 ? (T[k] = rnd(a, b), true) : false;
