@@ -55,3 +55,4 @@ button{font:600 27px Fredoka,"Arial Rounded MT Bold",system-ui,sans-serif;paddin
 @media(max-width:900px){.pad .padkeys{gap:4px 20px;margin-top:4px}.padkeys dt{font-size:15px}.padkeys dd{font-size:12px}}
 
 .lv{display:none;gap:10px;margin:14px 0 2px}.ready .lv{display:flex}.lv button{font-size:17px;padding:6px 18px 8px;min-height:44px;background:#22305c1c;color:var(--navy);box-shadow:none;text-shadow:none}.lv .on{background:var(--navy);color:#fff}#end button{margin-right:12px}#next[hidden]{display:none}
+@media(max-height:560px){.lv{margin:2px 0 0}.lv button{min-height:40px;padding:4px 16px 6px;font-size:16px}#title h1{font-size:58px}#title .thumbs,#title .padtip{font-size:14px;margin:4px 0 0}#title .go{padding:2px 0 6px}}

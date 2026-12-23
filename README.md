@@ -6,6 +6,8 @@ A bright, friendly first-person paint game for ages 6 and up. Nobody gets hurt: 
 
 ## Play
 
+**Two levels:** the Toy Factory, and Candy Kingdom with its giant Gloom and ten hidden golden sweets.
+
 Runs in a web browser on a computer, phone or tablet. PS5, PS4 and Xbox controllers work too.
 
 | | Keyboard and mouse | Controller |
