@@ -38,10 +38,10 @@ export class CandyMission extends Mission {
   }
   tick(dt) { // called by Mission.update once timers and spawns are dealt with
     const G = this.G, z = G.player.pos.z, s = this.stage;
-    if (s === 0 && z < 35.5) this.carry(1);
+    if (s === 0 && z < 36.8) this.carry(1);
     else if (s === 1) {
       this.aim(); const k = this.mach.findIndex((m, i) => !m && this.near(this.L.machines[i].p, this.L.machines[i].r));
-      if (k >= 0) { const n = this.st < 200 ? this.count(MACH[k]) : 0; this.prompt = n > 1 ? 'Splat the Glooms first' : 'Hold E to switch it on'; if (n <= 1 && G.input.use) this.useT += dt; else this.useT = 0; if (this.useT > 1.2) { this.useT = 0; this.mach[k] = true; const p = this.L.machines[k].p; G.colour.bloom(p[0], p[2], 15, 11); G.events.emit('machine:on', { n: k, pos: p }); const n = this.left3(); if (n) this.say('DOT', n === 2 ? 'Yum! One down, two to go!' : 'Just one more machine!', 3); else this.carry(2); } } else this.useT = 0; }
+      if (k >= 0) { const n = this.st < 200 ? this.count(MACH[k]) : 0; this.prompt = n > 1 ? 'Splat the Glooms first' : 'Hold E to switch it on'; if (n <= 1 && G.input.use) this.useT += dt; else this.useT = 0; if (this.useT > 1.2) { this.useT = 0; this.mach[k] = true; const p = this.L.machines[k].p; G.colour.bloom(p[0], p[2], 15, 11); G.weapons.refill?.(); G.events.emit('machine:on', { n: k, pos: p }); const n = this.left3(); if (n) this.say('DOT', n === 2 ? 'Yum! One down, two to go!' : 'Just one more machine!', 3); else this.carry(2); } } else this.useT = 0; }
     else if (s === 2 && this.open && z < -22.4) { this.phase = 0; this.carry(3); }
     else if (s === 3) this.hold = G.boss ? 1 - G.boss.hp : 0;
   }

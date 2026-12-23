@@ -1,10 +1,10 @@
-"""Checks the files the game ships, decoded and cut like bank.js does. python check.py [rate] [--plot out.png name ...]
+"""Checks the files the game ships, decoded and cut like bank.js does. python check.py [rate] [--candy] [--plot out.png name ...]
 Per sound: peak and loudness after gain, attack, brightness, harshness (share of 2.5-6 kHz and >8 kHz energy), onset delay, loop seam."""
 import json, subprocess, os, sys, glob
 from dsp import *
 import dsp
 A = [a for a in sys.argv[1:] if not a.startswith('-')]; R = int(A[0]) if A and A[0].isdigit() else 48000
-D = os.path.abspath(os.path.join(os.path.dirname(__file__), '../../assets/audio')) + '/'; man = json.load(open(D + 'manifest.json')); bad = []; dsp.SR = SR = R; X = N(man['xf']); C = {}
+D = os.path.abspath(os.path.join(os.path.dirname(__file__), '../../assets/audio')) + '/' + ('candy/' if '--candy' in sys.argv else ''); man = json.load(open(D + 'manifest.json')); bad = []; dsp.SR = SR = R; X = N(man['xf']); C = {}
 SHARP = ('blast', 'bubble', 'bpop', 'splat', 'hit', 'head', 'slam', 'canpop', 'dot', 'step', 'ui_click', 'glow_bye')
 print(f"{'sound':14s} n  peak*g  loud*g  att ms  onset ms  centroid  harsh dB   ({R} Hz)")
 for sn, sh in man['sheets'].items():

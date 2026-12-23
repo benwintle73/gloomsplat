@@ -31,7 +31,7 @@ export class Mission {
   }
   carry(next) { // keep the remaining Glooms when moving forward instead of clearing them
     if (this.clears[next]) this.G.colour.flood(this.clears[next], this.G.player.pos);
-    const G = this.G, live = G.enemies.list.filter(e => e.alive), cl = G.enemies.clear; G.enemies.clear = () => { }; this.enter(next); G.enemies.clear = cl; for (const e of live) e.alert?.(G.player.pos); G.events.emit('mission:checkpoint', {});
+    const G = this.G, live = G.enemies.list.filter(e => e.alive), cl = G.enemies.clear; G.enemies.clear = () => { }; this.enter(next); G.enemies.clear = cl; for (const e of live) e.alert?.(G.player.pos); G.weapons.refill?.(); G.events.emit('mission:checkpoint', {});
   }
   near(p, r) { const q = this.G.player.pos; return Math.hypot(q.x - p[0], q.z - p[2]) < r; }
   update(dt) {

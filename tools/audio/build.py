@@ -24,6 +24,7 @@ SHEETS = {
  # stereo where width matters; the rest is mono (memory on phones), placed left or right and given a stereo room by audio.js
  **{k: (c, q, {k + '~': (t, one(LAYERS[k]))}) for k, c, q, t in (('m_pad', 2, 80, -31.5), ('m_box', 1, 56, -27), ('m_pluck', 2, 96, -25.7), ('m_bass', 1, 48, -28.5), ('m_beat', 1, 64, -26), ('m_bells', 1, 64, -24), ('m_answer', 1, 64, -25.5), ('m_whistle', 1, 56, -25), ('m_brass', 1, 56, -28), ('m_sneak', 1, 56, -26))},
 }
+RATE = []                                                                       # extra encoder flags (candy.py: 24 kHz files, half the bits for the same quality below 11 kHz)
 MARK, LEAD, GAP, PRE, POST = .1, .4, .08, .05, .1
 def write_wav(p, x):
     r = np.random.default_rng(1); d = (r.random(x.shape) - r.random(x.shape)) * .5 * (np.abs(x) > 0)
@@ -38,7 +39,7 @@ def build(names):
                 x = x if x.ndim == ch else x.mean(1) if ch == 1 else st(x); pk = np.abs(x).max(); x = x * (.85 / pk); g = pk / .85 if target is None else db(target - loud(x, .4 if loop else .1))
                 if loop: assert len(x) % 160 == 0, k; x = np.concatenate([x[-N(PRE):], x, x[:N(POST)]])
                 ent[k].append([round((pos + (N(PRE) if loop else 0)) / SR, 6), round((len(x) - (N(PRE + POST) if loop else 0)) / SR, 6), round(float(g), 4)]); parts += [x, Z(GAP)]; pos += len(x) + N(GAP)
-        w = f'{TMP}/{name}.wav'; f = f'{name}.mp3'; write_wav(w, np.concatenate(parts)); subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', w, '-c:a', 'libmp3lame', '-b:a', f'{kbps}k', '-compression_level', '0', '-map_metadata', '-1', f'{OUT}/{f}'], check=True); os.remove(w)
+        w = f'{TMP}/{name}.wav'; f = f'{name}.mp3'; write_wav(w, np.concatenate(parts)); subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', w, '-c:a', 'libmp3lame', '-b:a', f'{kbps}k', *RATE, '-compression_level', '0', '-map_metadata', '-1', f'{OUT}/{f}'], check=True); os.remove(w)
         man['sheets'][name] = {'file': f, 'ch': ch, 'loop': any(k.endswith('~') for k in snds), 's': ent}; print(f'{name:10s} {pos / SR:6.1f}s {os.path.getsize(f"{OUT}/{f}") // 1024:5d} KB', flush=True)
         json.dump(man, open(mp, 'w'), separators=(',', ':'))
     print('total KB', sum(os.path.getsize(p) for p in glob.glob(OUT + '/*')) // 1024)
